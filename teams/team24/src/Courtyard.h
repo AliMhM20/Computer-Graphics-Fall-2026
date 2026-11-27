@@ -14,8 +14,17 @@ void drawBasketballHoop();
 // Reusable geometry: 3-tier wooden bleacher seating bench around local (0, 0, 0), facing +z.
 void drawWoodenBleachers(float length);
 
-// Reusable geometry: custom modeled prison-grounds tree (variant 0 = broadleaf, 1 = conifer).
-void drawPrisonTree(float scale, int variant);
+// Reusable geometry: custom recursive L-system fractal prison-grounds tree around local (0, 0, 0).
+void drawPrisonTree(float scale);
+
+// Draws a cantilevered security waiting shelter using a custom 4x4 glMultMatrixf shear matrix.
+void drawShearedSecurityShelter();
+
+// Draws a steel-lattice elevated checkered water tower using a manual Ry surface of revolution tank.
+void drawWaterTower();
+
+// Draws a fenced security enclosure with open gate around a symmetric water tower at (cx, cz).
+void drawWaterTowerCompound(float cx, float cz);
 
 // Reusable geometry: security compound floodlight pole around local (0, 0, 0), arm towards +z.
 void drawSecurityLampPost(float heightScale);

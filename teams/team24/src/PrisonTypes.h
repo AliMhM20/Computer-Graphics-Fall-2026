@@ -41,23 +41,22 @@ constexpr float kTreeTrunk[3] = {0.40f, 0.27f, 0.16f};
 constexpr float kLeafDark[3] = {0.19f, 0.40f, 0.16f};
 constexpr float kLeafMid[3] = {0.25f, 0.49f, 0.20f};
 constexpr float kLeafLight[3] = {0.32f, 0.56f, 0.23f};
+constexpr float kTankBlue[3] = {0.14f, 0.56f, 0.84f};
 }  // namespace palette
 
-// Dimensions in metres for the perimeter fence and barbed wire assembly.
+// Dimensions in metres for the perimeter security wall and barbed wire assembly.
 namespace fence_dim {
 constexpr float kPlotInset = 1.05f;
 constexpr float kGateClearMargin = 0.40f;
-constexpr float kCurbHeight = 0.32f;
-constexpr float kCurbWidth = 0.34f;
+constexpr float kCurbHeight = 0.34f;
+constexpr float kCurbWidth = 0.46f;
 constexpr float kPostHeight = 3.80f;
-constexpr float kPostSize = 0.13f;
-constexpr float kPostBaySpacing = 6.80f;
-constexpr float kPicketSpacing = 1.50f;
-constexpr float kPicketSize = 0.038f;
+constexpr float kPostSize = 0.44f;
+constexpr float kPostBaySpacing = 12.50f;
 constexpr float kOutriggerLength = 0.62f;
 constexpr float kOutriggerAngleDeg = 38.0f;
 constexpr float kCoilRadius = 0.22f;
-constexpr float kCoilPitch = 2.50f;
+constexpr float kCoilPitch = 4.00f;
 constexpr float kCoilCenterY = 4.06f;
 }  // namespace fence_dim
 
@@ -118,7 +117,6 @@ struct TreeSpec {
     float z = 0.0f;
     float yawDeg = 0.0f;
     float scale = 1.0f;
-    int variant = 0;  // 0 = broadleaf shade tree, 1 = tiered conifer
 };
 
 struct SecurityLampSpec {

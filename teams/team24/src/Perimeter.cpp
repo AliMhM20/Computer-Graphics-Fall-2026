@@ -164,31 +164,10 @@ void drawColumnPrism(float x, float y0, float y1, float halfX, float halfZ, bool
     glEnd();
 }
 
-// Emits 3 side quads for a vertical iron picket inside an existing glBegin(GL_QUADS) block.
-void emitVerticalPicketQuads(float x, float y0, float y1, float halfW) {
-    glNormal3f(0.0f, 0.0f, 1.0f);
-    glVertex3f(x - halfW, y0, halfW);
-    glVertex3f(x + halfW, y0, halfW);
-    glVertex3f(x + halfW, y1, halfW);
-    glVertex3f(x - halfW, y1, halfW);
-
-    glNormal3f(0.86f, 0.0f, -0.5f);
-    glVertex3f(x + halfW, y0, halfW);
-    glVertex3f(x, y0, -halfW);
-    glVertex3f(x, y1, -halfW);
-    glVertex3f(x + halfW, y1, halfW);
-
-    glNormal3f(-0.86f, 0.0f, -0.5f);
-    glVertex3f(x, y0, -halfW);
-    glVertex3f(x - halfW, y0, halfW);
-    glVertex3f(x - halfW, y1, halfW);
-    glVertex3f(x, y1, -halfW);
-}
-
 // Draws a continuous 3D helical concertina wire coil along local x in [0, length].
 void drawConcertinaCoil(float length, float centerY, float radius, float pitch) {
     if (length <= 0.1f) return;
-    constexpr int kStepsPerTurn = 5;
+    constexpr int kStepsPerTurn = 4;
     constexpr float kRibbonHalf = 0.022f;
     const float turns = length / pitch;
     const int totalSteps = static_cast<int>(std::ceil(turns * static_cast<float>(kStepsPerTurn)));
@@ -331,19 +310,16 @@ void drawGround(const PrisonLayout& layout) {
 }
 
 void drawFencePostAssembly() {
-    // Concrete footing collar at base.
+    // Structural concrete pilaster buttress with beveled concrete cap.
     glColor3fv(palette::kConcreteDark);
-    drawColumnPrism(0.0f, 0.0f, 0.44f, 0.11f, 0.11f, true);
+    drawColumnPrism(0.0f, 0.0f, fence_dim::kPostHeight + 0.12f,
+                    fence_dim::kPostSize * 0.56f, fence_dim::kPostSize * 0.56f, true);
 
-    // Main vertical steel post with top cap.
+    // Two angled steel Y-outrigger arms mounted on top of the pilaster.
     glColor3fv(palette::kSteelDark);
-    drawColumnPrism(0.0f, 0.0f, fence_dim::kPostHeight + 0.03f,
-                    fence_dim::kPostSize * 0.5f, fence_dim::kPostSize * 0.5f, true);
-
-    // Two angled Y-outrigger arms tilted along +-z (rotation around local x axis).
     for (const float side : {-1.0f, 1.0f}) {
         glPushMatrix();
-        glTranslatef(0.0f, fence_dim::kPostHeight - 0.04f, 0.0f);
+        glTranslatef(0.0f, fence_dim::kPostHeight + 0.08f, 0.0f);
         glRotatef(side * fence_dim::kOutriggerAngleDeg, 1.0f, 0.0f, 0.0f);
         drawColumnPrism(0.0f, 0.0f, fence_dim::kOutriggerLength, 0.028f, 0.028f, true);
         glPopMatrix();
@@ -391,38 +367,32 @@ void drawFenceSegment(const FenceSegmentSpec& segment) {
     glTranslatef(segment.x0, 0.0f, segment.z0);
     glRotatef(yawDeg, 0.0f, 1.0f, 0.0f);
 
-    // 1. Concrete curb running under the entire fence segment.
-    glColor3fv(palette::kConcrete);
+    // 1. Concrete footing curb running under the entire perimeter wall segment.
+    glColor3fv(palette::kConcreteDark);
     glPushMatrix();
     glTranslatef(length * 0.5f, fence_dim::kCurbHeight * 0.5f, 0.0f);
     glScalef(length, fence_dim::kCurbHeight, fence_dim::kCurbWidth);
     shapes::box(1.0f, 1.0f, 1.0f);
     glPopMatrix();
 
-    // 2. Horizontal steel rails (bottom, mid-low, mid-high, top).
-    glColor3fv(palette::kSteelDark);
-    constexpr float kRailHeights[4] = {0.42f, 1.65f, 2.85f, 3.72f};
-    for (const float ry : kRailHeights) {
-        glPushMatrix();
-        glTranslatef(length * 0.5f, ry, 0.0f);
-        glScalef(length, 0.075f, 0.085f);
-        shapes::box(1.0f, 1.0f, 1.0f);
-        glPopMatrix();
-    }
+    // 2. Solid reinforced concrete security wall body + darker top coping beam (saves ~10k picket vertices).
+    constexpr float kWallThick = 0.34f;
+    const float wallBodyH = fence_dim::kPostHeight - fence_dim::kCurbHeight - 0.16f;
+    glColor3fv(palette::kTowerCabinWall);
+    glPushMatrix();
+    glTranslatef(length * 0.5f, fence_dim::kCurbHeight + wallBodyH * 0.5f, 0.0f);
+    glScalef(length, wallBodyH, kWallThick);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
 
-    // 3. Vertical iron pickets along the segment.
-    glColor3fv(palette::kIronPicket);
-    const int picketCount = std::max(2, static_cast<int>(std::floor(length / fence_dim::kPicketSpacing)));
-    const float picketStep = length / static_cast<float>(picketCount);
-    const float picketHalfW = fence_dim::kPicketSize * 0.5f;
-    glBegin(GL_QUADS);
-    for (int i = 1; i < picketCount; ++i) {
-        const float px = static_cast<float>(i) * picketStep;
-        emitVerticalPicketQuads(px, fence_dim::kCurbHeight, 3.74f, picketHalfW);
-    }
-    glEnd();
+    glColor3fv(palette::kConcreteDark);
+    glPushMatrix();
+    glTranslatef(length * 0.5f, fence_dim::kPostHeight - 0.06f, 0.0f);
+    glScalef(length, 0.18f, 0.46f);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
 
-    // 4. Heavy steel posts with Y-brackets spaced evenly (~4.5 m apart).
+    // 3. Reinforced concrete pilasters with Y-brackets spaced evenly along the wall.
     const int bayCount = std::max(1, static_cast<int>(std::round(length / fence_dim::kPostBaySpacing)));
     const float bayStep = length / static_cast<float>(bayCount);
     const int startIdx = segment.includeStartPost ? 0 : 1;
@@ -434,28 +404,26 @@ void drawFenceSegment(const FenceSegmentSpec& segment) {
         glPopMatrix();
     }
 
-    // 5. Taut horizontal barbed-wire tension strands carried by the Y-arms.
+    // 4. Taut horizontal barbed-wire tension strands carried by the Y-arms.
     const float armReachZ = fence_dim::kOutriggerLength * std::sin(fence_dim::kOutriggerAngleDeg * kPi / 180.0f);
-    const float armTopY = fence_dim::kPostHeight - 0.04f +
+    const float armTopY = fence_dim::kPostHeight + 0.08f +
                           fence_dim::kOutriggerLength * std::cos(fence_dim::kOutriggerAngleDeg * kPi / 180.0f);
-    const float strandOffsets[5][2] = {
+    const float strandOffsets[3][2] = {
         {armTopY, -armReachZ},
-        {armTopY - 0.16f, -armReachZ * 0.65f},
-        {fence_dim::kPostHeight + 0.18f, 0.0f},
-        {armTopY - 0.16f, armReachZ * 0.65f},
+        {armTopY - 0.16f, 0.0f},
         {armTopY, armReachZ},
     };
     glColor3fv(palette::kBarbedWire);
     for (const auto& s : strandOffsets) {
         glPushMatrix();
         glTranslatef(length * 0.5f, s[0], s[1]);
-        glScalef(length, 0.022f, 0.022f);
+        glScalef(length, 0.024f, 0.024f);
         shapes::box(1.0f, 1.0f, 1.0f);
         glPopMatrix();
     }
 
-    // 6. Helical concertina razor-wire coil sitting inside the Y-cradle.
-    drawConcertinaCoil(length, fence_dim::kCoilCenterY, fence_dim::kCoilRadius, fence_dim::kCoilPitch);
+    // 5. Helical concertina razor-wire coil sitting on top of the perimeter wall inside the Y-cradle.
+    drawConcertinaCoil(length, fence_dim::kCoilCenterY + 0.08f, fence_dim::kCoilRadius, fence_dim::kCoilPitch);
 
     glPopMatrix();
 }

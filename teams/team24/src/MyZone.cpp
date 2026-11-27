@@ -51,12 +51,35 @@ public:
         buildCourtyardDetailsLayout();
         registerColliders(ctx);
 
+        if (staticDisplayList_ != 0) {
+            glDeleteLists(staticDisplayList_, 1);
+            staticDisplayList_ = 0;
+        }
+        staticDisplayList_ = glGenLists(1);
+        if (staticDisplayList_ != 0) {
+            glNewList(staticDisplayList_, GL_COMPILE);
+            renderStaticScene();
+            glEndList();
+        }
+
         ctx.log("initialized Central Prison (all enterable buildings & signs) on plot " + plot.id);
     }
 
     void update(const Frame&) override {}
 
     void draw(const Context&) const override {
+        if (staticDisplayList_ != 0) {
+            glCallList(staticDisplayList_);
+        } else {
+            renderStaticScene();
+        }
+    }
+
+    void reset() override {}
+    void onKey(int) override {}
+
+private:
+    void renderStaticScene() const {
         drawGround(layout_);
         drawPerimeterFence(layout_);
         for (const WatchtowerSpec& tower : layout_.watchtowers) {
@@ -81,11 +104,6 @@ public:
         drawCellblockGlass(layout_.cellblock);
         glPopAttrib();
     }
-
-    void reset() override {}
-    void onKey(int) override {}
-
-private:
     void buildPerimeterLayout() {
         const float fx = layout_.fenceX;
         const float fz = layout_.fenceZ;
@@ -136,9 +154,9 @@ private:
         layout_.lawnBeds.push_back({westCx, 1.5f, westW, 10.0f, 2.5f, false, true});
         layout_.lawnBeds.push_back({westCx, -13.5f, westW, 11.5f, 2.5f, false, true});
 
-        // Rear lawn belt behind the back patrol road
+        // Rear lawn belt behind the back patrol road (widened to enclose the twin symmetric water tower compounds)
         const float rearW = layout_.plotWidth - 18.0f;
-        layout_.lawnBeds.push_back({0.0f, -(layout_.halfD - 5.2f), rearW, 4.8f, 2.4f, false, true});
+        layout_.lawnBeds.push_back({0.0f, -44.7f, rearW, 6.2f, 2.5f, false, true});
     }
 
     void buildGatehouseLayout() {
@@ -169,18 +187,16 @@ private:
     }
 
     void buildCourtyardDetailsLayout() {
-        // 9 custom trees placed asymmetrically with distinct sizes, rotations, and types
-        // across the non-prisoner lawn beds (never inside the prisoners' fenced exercise yard).
+        // All 7 trees use our recursive L-system fractal generator placed asymmetrically across the
+        // non-prisoner front & west lawns (rear lawn hosts the two symmetric fenced water towers).
         layout_.trees = {
-            {-28.5f, 39.2f, 25.0f, 1.18f, 0},   // Front-west lawn (back-left broadleaf)
-            {-19.2f, 31.0f, 140.0f, 0.92f, 1},  // Front-west lawn (front-right conifer)
-            {29.0f, 31.8f, -55.0f, 1.08f, 0},   // Front-east lawn (front-right broadleaf)
-            {20.5f, 40.5f, 80.0f, 1.22f, 1},    // Front-east lawn (back-left tall conifer)
-            {-29.0f, 1.8f, 15.0f, 1.05f, 1},    // West garden south bed (conifer)
-            {-19.8f, -15.2f, -110.0f, 1.15f, 0},// West garden north bed (broadleaf)
-            {-30.2f, -10.8f, 45.0f, 0.88f, 1},  // West garden north bed (small conifer)
-            {-20.0f, -44.8f, 30.0f, 1.02f, 0},  // Rear lawn west (broadleaf)
-            {22.0f, -44.8f, -70.0f, 1.14f, 1},  // Rear lawn east (conifer)
+            {-27.2f, 37.5f, 25.0f, 1.12f},   // Front-west lawn (back-left)
+            {-18.8f, 31.2f, 140.0f, 0.88f},  // Front-west lawn (front-right smaller)
+            {29.0f, 31.8f, -55.0f, 1.04f},   // Front-east lawn (front-right)
+            {20.5f, 40.5f, 80.0f, 1.18f},    // Front-east lawn (back-left taller)
+            {-28.5f, 1.8f, 15.0f, 1.02f},    // West garden south bed
+            {-19.8f, -15.0f, -110.0f, 1.06f},// West garden north bed (inner)
+            {-30.2f, -10.8f, 45.0f, 0.86f},  // West garden north bed (outer smaller)
         };
 
         // 12 compound security lamps along entry driveway, central plaza, exercise yard, and rear patrol road.
@@ -443,6 +459,22 @@ private:
         ctx.addCollider({31.5f, 0.0f, 16.5f}, {32.5f, 1.2f, 18.4f});   // dumbbell rack
         ctx.addCollider({11.00f, 0.0f, 6.40f}, {11.80f, 2.05f, 13.00f});  // 4 yard payphone stalls
 
+        // Twin symmetric fenced Water Tower Compounds (open 1.5 m south entrance gates at z = -42.0).
+        for (const float wtx : {-22.5f, 22.5f}) {
+            constexpr float kWtz = -44.7f;
+            // Outer fence walls around [wtx - 3.0, wtx + 3.0] x [-47.4, -42.0].
+            ctx.addCollider({wtx - 3.12f, 0.0f, kWtz - 2.82f}, {wtx + 3.12f, 3.4f, kWtz - 2.58f});
+            ctx.addCollider({wtx - 3.12f, 0.0f, kWtz - 2.70f}, {wtx - 2.88f, 3.4f, kWtz + 2.70f});
+            ctx.addCollider({wtx + 2.88f, 0.0f, kWtz - 2.70f}, {wtx + 3.12f, 3.4f, kWtz + 2.70f});
+            ctx.addCollider({wtx - 3.12f, 0.0f, kWtz + 2.58f}, {wtx - 0.75f, 3.4f, kWtz + 2.82f});
+            ctx.addCollider({wtx + 0.75f, 0.0f, kWtz + 2.58f}, {wtx + 3.12f, 3.4f, kWtz + 2.82f});
+            // Swung-open service gate door leaf collider & central water tower leg/plinth collider.
+            ctx.addCollider({wtx - 0.85f, 0.0f, kWtz + 1.25f}, {wtx - 0.55f, 3.0f, kWtz + 2.70f});
+            ctx.addCollider({wtx - 1.90f, 0.0f, kWtz - 1.90f}, {wtx + 1.90f, 14.0f, kWtz + 1.90f});
+        }
+        // Sheared Security Waiting Shelter collider.
+        ctx.addCollider({-13.7f, 0.0f, 22.2f}, {-11.5f, 2.8f, 25.8f});
+
         // Tree trunk colliders + security lamp pole colliders.
         for (const TreeSpec& t : layout_.trees) {
             ctx.addCollider({t.x - 0.30f * t.scale, 0.0f, t.z - 0.30f * t.scale},
@@ -454,6 +486,7 @@ private:
     }
 
     PrisonLayout layout_;
+    GLuint staticDisplayList_ = 0;
 };
 
 }  // namespace team24

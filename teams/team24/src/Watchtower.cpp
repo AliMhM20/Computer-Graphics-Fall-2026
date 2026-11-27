@@ -9,7 +9,7 @@ namespace {
 
 using namespace citylab;
 
-// Draws a 4-sided structural strut beam between a and b without hidden end caps.
+// Draws a compact 3-sided structural strut beam between a and b (18 feedback verts vs 24).
 void drawStrutBetween(const glm::vec3& a, const glm::vec3& b, float thickness) {
     const glm::vec3 delta = b - a;
     const float len = glm::length(delta);
@@ -29,12 +29,10 @@ void drawStrutBetween(const glm::vec3& a, const glm::vec3& b, float thickness) {
     glBegin(GL_QUADS);
     glNormal3f(0.0f, 0.0f, 1.0f);
     glVertex3f(-ht, -hl, ht); glVertex3f(ht, -hl, ht); glVertex3f(ht, hl, ht); glVertex3f(-ht, hl, ht);
-    glNormal3f(0.0f, 0.0f, -1.0f);
-    glVertex3f(ht, -hl, -ht); glVertex3f(-ht, -hl, -ht); glVertex3f(-ht, hl, -ht); glVertex3f(ht, hl, -ht);
-    glNormal3f(1.0f, 0.0f, 0.0f);
-    glVertex3f(ht, -hl, ht); glVertex3f(ht, -hl, -ht); glVertex3f(ht, hl, -ht); glVertex3f(ht, hl, ht);
-    glNormal3f(-1.0f, 0.0f, 0.0f);
-    glVertex3f(-ht, -hl, -ht); glVertex3f(-ht, -hl, ht); glVertex3f(-ht, hl, ht); glVertex3f(-ht, hl, -ht);
+    glNormal3f(0.86f, 0.0f, -0.5f);
+    glVertex3f(ht, -hl, ht); glVertex3f(0.0f, -hl, -ht); glVertex3f(0.0f, hl, -ht); glVertex3f(ht, hl, ht);
+    glNormal3f(-0.86f, 0.0f, -0.5f);
+    glVertex3f(0.0f, -hl, -ht); glVertex3f(-ht, -hl, ht); glVertex3f(-ht, hl, ht); glVertex3f(0.0f, hl, -ht);
     glEnd();
     glPopMatrix();
 }

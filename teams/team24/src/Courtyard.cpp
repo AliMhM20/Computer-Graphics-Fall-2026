@@ -38,7 +38,7 @@ void emitTriBar(float x, float y0, float y1, float halfW) {
 }
 
 // Draws a 3.2 m interior yard security fence run between (x0, z0) and (x1, z1).
-void drawYardFenceRun(float x0, float z0, float x1, float z1, float picketSpacing = 2.00f) {
+void drawYardFenceRun(float x0, float z0, float x1, float z1, float picketSpacing = 2.80f) {
     const float dx = x1 - x0;
     const float dz = z1 - z0;
     const float len = std::sqrt(dx * dx + dz * dz);
@@ -57,28 +57,30 @@ void drawYardFenceRun(float x0, float z0, float x1, float z1, float picketSpacin
     shapes::box(1.0f, 1.0f, 1.0f);
     glPopMatrix();
 
-    // 3 horizontal steel rails.
+    // 3 horizontal slim 3-sided steel rails (18 verts each vs 36).
     glColor3fv(palette::kSteelDark);
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 1.0f, 0.0f);
     for (const float ry : {0.32f, 1.75f, 3.16f}) {
-        glPushMatrix();
-        glTranslatef(len * 0.5f, ry, 0.0f);
-        glScalef(len, 0.06f, 0.07f);
-        shapes::box(1.0f, 1.0f, 1.0f);
-        glPopMatrix();
+        glVertex3f(0.0f, ry + 0.03f, 0.035f); glVertex3f(len, ry + 0.03f, 0.035f);
+        glVertex3f(len, ry + 0.03f, -0.035f); glVertex3f(0.0f, ry + 0.03f, -0.035f);
+        glVertex3f(0.0f, ry - 0.03f, 0.035f); glVertex3f(len, ry - 0.03f, 0.035f);
+        glVertex3f(len, ry + 0.03f, 0.035f); glVertex3f(0.0f, ry + 0.03f, 0.035f);
+        glVertex3f(len, ry - 0.03f, -0.035f); glVertex3f(0.0f, ry - 0.03f, -0.035f);
+        glVertex3f(0.0f, ry + 0.03f, -0.035f); glVertex3f(len, ry + 0.03f, -0.035f);
     }
+    glEnd();
 
-    // Steel fence posts every ~6.5 m.
-    const int postCount = std::max(1, static_cast<int>(std::round(len / 6.5f)));
+    // Steel fence posts every ~8.5 m + slim 3-sided vertical iron pickets.
+    glColor3fv(palette::kSteelDark);
+    const int postCount = std::max(1, static_cast<int>(std::round(len / 8.5f)));
     const float postStep = len / static_cast<float>(postCount);
+    glBegin(GL_QUADS);
     for (int i = 0; i <= postCount; ++i) {
-        glPushMatrix();
-        glTranslatef(static_cast<float>(i) * postStep, 1.60f, 0.0f);
-        glScalef(0.11f, 3.20f, 0.11f);
-        shapes::box(1.0f, 1.0f, 1.0f);
-        glPopMatrix();
+        emitTriBar(static_cast<float>(i) * postStep, 0.24f, 3.22f, 0.055f);
     }
+    glEnd();
 
-    // Slim 3-sided vertical iron pickets.
     glColor3fv(palette::kIronPicket);
     const int picketCount = std::max(2, static_cast<int>(std::floor(len / picketSpacing)));
     const float picketStep = len / static_cast<float>(picketCount);
@@ -116,15 +118,15 @@ void drawPrisonerVisitationCorridor() {
     glPopMatrix();
 
     // 2. Two parallel 3.2 m caged fence lines (outer/west-north edge & inner/east-south edge).
-    drawYardFenceRun(-13.80f, -22.50f, -13.80f, -22.00f, 1.80f);
-    drawYardFenceRun(-13.80f, -22.00f, -38.00f, -22.00f, 2.30f);
-    drawYardFenceRun(-38.00f, -22.00f, -38.00f, 10.75f, 2.30f);
-    drawYardFenceRun(-38.00f, 10.75f, -27.50f, 10.75f, 2.30f);
+    drawYardFenceRun(-13.80f, -22.50f, -13.80f, -22.00f, 2.50f);
+    drawYardFenceRun(-13.80f, -22.00f, -38.00f, -22.00f, 2.80f);
+    drawYardFenceRun(-38.00f, -22.00f, -38.00f, 10.75f, 2.80f);
+    drawYardFenceRun(-38.00f, 10.75f, -27.50f, 10.75f, 2.80f);
 
-    drawYardFenceRun(-11.60f, -22.50f, -11.60f, -20.10f, 1.80f);
-    drawYardFenceRun(-11.60f, -20.10f, -36.20f, -20.10f, 2.30f);
-    drawYardFenceRun(-36.20f, -20.10f, -36.20f, 8.95f, 2.30f);
-    drawYardFenceRun(-36.20f, 8.95f, -27.50f, 8.95f, 2.30f);
+    drawYardFenceRun(-11.60f, -22.50f, -11.60f, -20.10f, 2.50f);
+    drawYardFenceRun(-11.60f, -20.10f, -36.20f, -20.10f, 2.80f);
+    drawYardFenceRun(-36.20f, -20.10f, -36.20f, 8.95f, 2.80f);
+    drawYardFenceRun(-36.20f, 8.95f, -27.50f, 8.95f, 2.80f);
 
     // 3. Overhead security cage cross-ribs (y = 3.20 m) keeping inmates inside a fully secured tunnel.
     glColor3fv(palette::kSteelDark);
@@ -421,7 +423,400 @@ void drawHoopRim(float radius, float halfThick) {
     glEnd();
 }
 
+// Draws a closed 3-sided tapered branch prism along local +y in [0, length] (18 feedback verts).
+void drawTaperedBranchPrism(float rBase, float rTop, float length) {
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    // Front (+z)
+    glVertex3f(-rBase, 0.0f, rBase);
+    glVertex3f(rBase, 0.0f, rBase);
+    glVertex3f(rTop, length, rTop);
+    glVertex3f(-rTop, length, rTop);
+    // Right-back
+    glVertex3f(rBase, 0.0f, rBase);
+    glVertex3f(0.0f, 0.0f, -rBase);
+    glVertex3f(0.0f, length, -rTop);
+    glVertex3f(rTop, length, rTop);
+    // Left-back
+    glVertex3f(0.0f, 0.0f, -rBase);
+    glVertex3f(-rBase, 0.0f, rBase);
+    glVertex3f(-rTop, length, rTop);
+    glVertex3f(0.0f, length, -rTop);
+    glEnd();
+}
+
+// Draws a closed 4-triangle low-poly leaf cluster tetrahedron around local origin (12 feedback verts).
+void drawLeafOctahedron(float radius) {
+    const float r = radius;
+    const float h = radius * 1.15f;
+    const float v0[3] = {0.0f, h, 0.0f};
+    const float v1[3] = {r, -r * 0.45f, r * 0.55f};
+    const float v2[3] = {-r, -r * 0.45f, r * 0.55f};
+    const float v3[3] = {0.0f, -r * 0.45f, -r};
+    glBegin(GL_TRIANGLES);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    glVertex3fv(v1); glVertex3fv(v0); glVertex3fv(v2);
+    glVertex3fv(v3); glVertex3fv(v0); glVertex3fv(v1);
+    glVertex3fv(v2); glVertex3fv(v0); glVertex3fv(v3);
+    glVertex3fv(v2); glVertex3fv(v3); glVertex3fv(v1);
+    glEnd();
+}
+
+// Recursive L-system branching tree: depth 3 -> 1 + 3 + 9 + 27 = 40 branches + 27 leaf clusters = 1,608 verts.
+void drawRecursiveBranch(int depth, float len, float radius, int branchIndex) {
+    glColor3fv(palette::kTreeTrunk);
+    const float rTop = radius * 0.66f;
+    drawTaperedBranchPrism(radius, rTop, len);
+
+    if (depth == 0) {
+        glPushMatrix();
+        glTranslatef(0.0f, len, 0.0f);
+        glColor3fv((branchIndex % 3 == 0) ? palette::kLeafDark
+                                          : ((branchIndex % 3 == 1) ? palette::kLeafMid : palette::kLeafLight));
+        drawLeafOctahedron(0.46f);
+        glPopMatrix();
+        return;
+    }
+
+    glPushMatrix();
+    glTranslatef(0.0f, len * 0.92f, 0.0f);
+    for (int c = 0; c < 3; ++c) {
+        const float azimDeg = static_cast<float>(c) * 120.0f + static_cast<float>(depth) * 29.0f;
+        const float tiltDeg = (c == 1) ? 28.0f : 36.0f;
+        glPushMatrix();
+        glRotatef(azimDeg, 0.0f, 1.0f, 0.0f);
+        glRotatef(tiltDeg, 0.0f, 0.0f, 1.0f);
+        drawRecursiveBranch(depth - 1, len * 0.68f, rTop, branchIndex * 3 + c);
+        glPopMatrix();
+    }
+    glPopMatrix();
+}
+
 }  // namespace
+
+void drawShearedSecurityShelter() {
+    // Concrete foundation pad & wooden security/visitor waiting bench (un-sheared horizontal level).
+    glColor3fv(palette::kConcreteDark);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.06f, 0.0f);
+    glScalef(3.40f, 0.12f, 2.00f);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
+
+    glColor3fv(palette::kDeskWood);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.52f, -0.05f);
+    glScalef(2.40f, 0.08f, 0.54f);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
+    glColor3fv(palette::kSteelDark);
+    for (const float bx : {-0.95f, 0.95f}) {
+        glPushMatrix();
+        glTranslatef(bx, 0.30f, -0.05f);
+        glScalef(0.14f, 0.36f, 0.44f);
+        shapes::box(1.0f, 1.0f, 1.0f);
+        glPopMatrix();
+    }
+
+    // Custom 4x4 Column-Major Shear Matrix M = Sh_{zy}(k): z' = z + k * y (k = +0.38).
+    // Columns in OpenGL: c0=(1,0,0,0), c1=(0,1,kShear,0), c2=(0,0,1,0), c3=(0,0,0,1).
+    constexpr float kShear = 0.38f;
+    const float shearMatrix[16] = {
+        1.0f, 0.0f, 0.0f,   0.0f,
+        0.0f, 1.0f, kShear, 0.0f,
+        0.0f, 0.0f, 1.0f,   0.0f,
+        0.0f, 0.0f, 0.0f,   1.0f,
+    };
+
+    glPushMatrix();
+    glTranslatef(0.0f, 0.12f, -0.68f);
+    glMultMatrixf(shearMatrix);
+
+    // Three vertical steel ribs sheared forward into dramatic cantilevered support frames.
+    glColor3fv(palette::kSteelDark);
+    for (const float rx : {-1.45f, 0.0f, 1.45f}) {
+        glPushMatrix();
+        glTranslatef(rx, 1.25f, 0.0f);
+        glScalef(0.12f, 2.50f, 0.14f);
+        shapes::box(1.0f, 1.0f, 1.0f);
+        glPopMatrix();
+    }
+
+    // Horizontal overhead steel canopy visor at the top of the sheared posts.
+    glColor3fv(palette::kTowerRoof);
+    glPushMatrix();
+    glTranslatef(0.0f, 2.54f, 0.42f);
+    glScalef(3.55f, 0.14f, 1.85f);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
+
+    // Accent yellow security trim along roof front fascia.
+    glColor3fv(palette::kSafetyYellow);
+    glPushMatrix();
+    glTranslatef(0.0f, 2.54f, 1.36f);
+    glScalef(3.55f, 0.06f, 0.04f);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
+
+    glPopMatrix();
+}
+
+// Draws a compact 3-sided strut beam segment between p0 and p1 (18 verts).
+void drawBeamBetween(const glm::vec3& p0, const glm::vec3& p1, float halfThick) {
+    const glm::vec3 d = p1 - p0;
+    const float len = glm::length(d);
+    if (len < 0.01f) return;
+    const glm::vec3 mid = 0.5f * (p0 + p1);
+    const float horiz = std::sqrt(d.x * d.x + d.z * d.z);
+    const float yawDeg = std::atan2(d.x, d.z) * (180.0f / kPi);
+    const float pitchDeg = std::atan2(horiz, d.y) * (180.0f / kPi);
+    const float hl = len * 0.5f;
+
+    glPushMatrix();
+    glTranslatef(mid.x, mid.y, mid.z);
+    glRotatef(yawDeg, 0.0f, 1.0f, 0.0f);
+    glRotatef(pitchDeg, 1.0f, 0.0f, 0.0f);
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 0.0f, 1.0f);
+    glVertex3f(-halfThick, -hl, halfThick);  glVertex3f(halfThick, -hl, halfThick);
+    glVertex3f(halfThick, hl, halfThick);   glVertex3f(-halfThick, hl, halfThick);
+    glVertex3f(halfThick, -hl, halfThick);  glVertex3f(0.0f, -hl, -halfThick);
+    glVertex3f(0.0f, hl, -halfThick);       glVertex3f(halfThick, hl, halfThick);
+    glVertex3f(0.0f, -hl, -halfThick);      glVertex3f(-halfThick, -hl, halfThick);
+    glVertex3f(-halfThick, hl, halfThick);  glVertex3f(0.0f, hl, -halfThick);
+    glEnd();
+    glPopMatrix();
+}
+
+void drawWaterTower() {
+    // 1. Concrete base plinth pad & 4 structural column footings.
+    glColor3fv(palette::kConcreteDark);
+    glPushMatrix();
+    glTranslatef(0.0f, 0.09f, 0.0f);
+    glScalef(3.80f, 0.18f, 3.80f);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
+
+    constexpr float kBaseSpan = 1.42f;
+    constexpr float kTopSpan = 1.08f;
+    constexpr float kFootY = 0.24f;
+    constexpr float kDeckY = 8.95f;
+    glColor3fv(palette::kConcrete);
+    for (const float sx : {-1.0f, 1.0f}) {
+        for (const float sz : {-1.0f, 1.0f}) {
+            glPushMatrix();
+            glTranslatef(sx * kBaseSpan, 0.18f, sz * kBaseSpan);
+            glScalef(0.56f, 0.24f, 0.56f);
+            shapes::box(1.0f, 1.0f, 1.0f);
+            glPopMatrix();
+        }
+    }
+
+    // 2. Central vertical water riser pipe (alternating sky-blue & crisp white steel segments).
+    constexpr int kRiserSegs = 4;
+    for (int s = 0; s < kRiserSegs; ++s) {
+        const float y0 = kFootY + static_cast<float>(s) * ((8.45f - kFootY) / static_cast<float>(kRiserSegs));
+        const float y1 = kFootY + static_cast<float>(s + 1) * ((8.45f - kFootY) / static_cast<float>(kRiserSegs));
+        glColor3fv((s % 2 == 0) ? palette::kTankBlue : palette::kBarrierWhite);
+        drawBeamBetween({0.0f, y0, 0.0f}, {0.0f, y1, 0.0f}, 0.20f);
+    }
+
+    // 3. Four inclined steel support columns painted in blue & white bands + 3 tiers of horizontal/X bracing.
+    constexpr int kBays = 3;
+    constexpr float kLevels[4] = {kFootY, 3.15f, 6.05f, kDeckY};
+    auto legAt = [&](float y, float sx, float sz) {
+        const float t = (y - kFootY) / (kDeckY - kFootY);
+        const float sp = kBaseSpan * (1.0f - t) + kTopSpan * t;
+        return glm::vec3{sx * sp, y, sz * sp};
+    };
+
+    for (int b = 0; b < kBays; ++b) {
+        const float y0 = kLevels[b];
+        const float y1 = kLevels[b + 1];
+        // Four main corner columns with alternating blue/white finish.
+        glColor3fv((b % 2 == 0) ? palette::kTankBlue : palette::kBarrierWhite);
+        for (const float sx : {-1.0f, 1.0f}) {
+            for (const float sz : {-1.0f, 1.0f}) {
+                drawBeamBetween(legAt(y0, sx, sz), legAt(y1, sx, sz), 0.11f);
+            }
+        }
+        // White horizontal ring girders & tension cross-X cables on all 4 truss faces.
+        glColor3fv(palette::kBarrierWhite);
+        const float s0 = kBaseSpan * (1.0f - (y0 - kFootY) / (kDeckY - kFootY)) +
+                         kTopSpan * ((y0 - kFootY) / (kDeckY - kFootY));
+        const float s1 = kBaseSpan * (1.0f - (y1 - kFootY) / (kDeckY - kFootY)) +
+                         kTopSpan * ((y1 - kFootY) / (kDeckY - kFootY));
+        for (int face = 0; face < 4; ++face) {
+            glPushMatrix();
+            glRotatef(static_cast<float>(face) * 90.0f, 0.0f, 1.0f, 0.0f);
+            drawBeamBetween({-s1, y1, s1}, {s1, y1, s1}, 0.055f);
+            drawBeamBetween({-s0, y0, s0}, {s1, y1, s1}, 0.025f);
+            drawBeamBetween({s0, y0, s0}, {-s1, y1, s1}, 0.025f);
+            glPopMatrix();
+        }
+    }
+
+    // 4. Vertical steel access ladder up the front-right corner column.
+    glColor3fv(palette::kConcreteDark);
+    const glm::vec3 ladBot = legAt(kFootY, 1.0f, 1.0f) + glm::vec3{0.18f, 0.0f, 0.18f};
+    const glm::vec3 ladTop = legAt(kDeckY, 1.0f, 1.0f) + glm::vec3{0.18f, 0.90f, 0.18f};
+    drawBeamBetween(ladBot + glm::vec3{-0.16f, 0.0f, 0.0f}, ladTop + glm::vec3{-0.16f, 0.0f, 0.0f}, 0.024f);
+    drawBeamBetween(ladBot + glm::vec3{0.16f, 0.0f, 0.0f}, ladTop + glm::vec3{0.16f, 0.0f, 0.0f}, 0.024f);
+    for (int r = 1; r <= 8; ++r) {
+        const float t = static_cast<float>(r) / 9.0f;
+        const glm::vec3 p = glm::mix(ladBot, ladTop, t);
+        drawBeamBetween(p + glm::vec3{-0.16f, 0.0f, 0.0f}, p + glm::vec3{0.16f, 0.0f, 0.0f}, 0.018f);
+    }
+
+    // 5. Elevated Reservoir Tank + Catwalk Deck + Safety Guardrail using manual Ry(theta) Surface of Revolution!
+    // Explicit 3x3 rotation matrix Ry(theta): [x', y', z']^T = [r * cos(theta), y, -r * sin(theta)]^T.
+    constexpr int kSlices = 12;
+    auto revolveVertex = [](float r, float y, float cosT, float sinT) {
+        glVertex3f(r * cosT, y, -r * sinT);
+    };
+
+    // Cantilevered circular catwalk gallery deck (r in [1.75, 2.55], y = kDeckY) & top/bottom faces.
+    glColor3fv(palette::kConcreteLight);
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    for (int j = 0; j < kSlices; ++j) {
+        const float a0 = (2.0f * kPi * static_cast<float>(j)) / static_cast<float>(kSlices);
+        const float a1 = (2.0f * kPi * static_cast<float>(j + 1)) / static_cast<float>(kSlices);
+        const float c0 = std::cos(a0), s0 = std::sin(a0);
+        const float c1 = std::cos(a1), s1 = std::sin(a1);
+        revolveVertex(2.55f, kDeckY, c0, s0);
+        revolveVertex(2.55f, kDeckY, c1, s1);
+        revolveVertex(1.75f, kDeckY, c1, s1);
+        revolveVertex(1.75f, kDeckY, c0, s0);
+
+        revolveVertex(2.55f, kDeckY - 0.14f, c0, s0);
+        revolveVertex(2.55f, kDeckY - 0.14f, c1, s1);
+        revolveVertex(2.55f, kDeckY, c1, s1);
+        revolveVertex(2.55f, kDeckY, c0, s0);
+    }
+    glEnd();
+
+    // Circular safety railing posts + horizontal mid & top rails around catwalk perimeter (r = 2.50).
+    glColor3fv(palette::kConcrete);
+    for (int j = 0; j < kSlices; ++j) {
+        const float a0 = (2.0f * kPi * static_cast<float>(j)) / static_cast<float>(kSlices);
+        const float a1 = (2.0f * kPi * static_cast<float>(j + 1)) / static_cast<float>(kSlices);
+        const glm::vec3 p0{2.50f * std::cos(a0), kDeckY, -2.50f * std::sin(a0)};
+        const glm::vec3 p1{2.50f * std::cos(a1), kDeckY, -2.50f * std::sin(a1)};
+        drawBeamBetween(p0, p0 + glm::vec3{0.0f, 0.96f, 0.0f}, 0.025f);
+        drawBeamBetween(p0 + glm::vec3{0.0f, 0.92f, 0.0f}, p1 + glm::vec3{0.0f, 0.92f, 0.0f}, 0.022f);
+        drawBeamBetween(p0 + glm::vec3{0.0f, 0.48f, 0.0f}, p1 + glm::vec3{0.0f, 0.48f, 0.0f}, 0.018f);
+    }
+
+    // Revolved water tank profile: smooth curved white lower bowl + 4x14 blue/white checkered drum + dome cap!
+    struct TankRing {
+        float r;
+        float y;
+    };
+    const TankRing tankProfile[] = {
+        {0.26f,  8.25f},  // 0: bottom riser collar
+        {1.25f,  8.45f},  // 1: lower bowl curve
+        {1.90f,  8.78f},  // 2: middle bowl curve
+        {2.16f,  9.15f},  // 3: tank drum bottom edge (catwalk level)
+        {2.16f,  9.90f},  // 4: checkered tier 1
+        {2.16f, 10.65f},  // 5: checkered tier 2
+        {2.16f, 11.40f},  // 6: checkered tier 3
+        {2.16f, 12.15f},  // 7: checkered tier 4 top
+        {1.86f, 12.78f},  // 8: curved upper shoulder
+        {1.10f, 13.30f},  // 9: upper dome curve
+        {0.00f, 13.55f},  // 10: closed apex
+    };
+    constexpr int kRingCount = static_cast<int>(sizeof(tankProfile) / sizeof(tankProfile[0]));
+
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    for (int i = 0; i < kRingCount - 2; ++i) {
+        for (int j = 0; j < kSlices; ++j) {
+            if (i < 3) {
+                glColor3fv(palette::kBarrierWhite);  // smooth hemispherical white lower bowl
+            } else {
+                // Iconic sky-blue and white checkerboard across the tank drum & curved dome!
+                glColor3fv((((i + j) & 1) == 0) ? palette::kTankBlue : palette::kBarrierWhite);
+            }
+            const float a0 = (2.0f * kPi * static_cast<float>(j)) / static_cast<float>(kSlices);
+            const float a1 = (2.0f * kPi * static_cast<float>(j + 1)) / static_cast<float>(kSlices);
+            const float c0 = std::cos(a0), s0 = std::sin(a0);
+            const float c1 = std::cos(a1), s1 = std::sin(a1);
+
+            revolveVertex(tankProfile[i].r, tankProfile[i].y, c0, s0);
+            revolveVertex(tankProfile[i].r, tankProfile[i].y, c1, s1);
+            revolveVertex(tankProfile[i + 1].r, tankProfile[i + 1].y, c1, s1);
+            revolveVertex(tankProfile[i + 1].r, tankProfile[i + 1].y, c0, s0);
+        }
+    }
+    glEnd();
+
+    // Closed checkered/blue-white dome apex cap + small red aviation beacon at tip.
+    glBegin(GL_TRIANGLES);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    for (int j = 0; j < kSlices; ++j) {
+        glColor3fv((((kRingCount - 2 + j) & 1) == 0) ? palette::kTankBlue : palette::kBarrierWhite);
+        const float a0 = (2.0f * kPi * static_cast<float>(j)) / static_cast<float>(kSlices);
+        const float a1 = (2.0f * kPi * static_cast<float>(j + 1)) / static_cast<float>(kSlices);
+        revolveVertex(tankProfile[kRingCount - 2].r, tankProfile[kRingCount - 2].y, std::cos(a0), std::sin(a0));
+        revolveVertex(tankProfile[kRingCount - 2].r, tankProfile[kRingCount - 2].y, std::cos(a1), std::sin(a1));
+        glVertex3f(0.0f, tankProfile[kRingCount - 1].y, 0.0f);
+    }
+    glEnd();
+
+    glColor3fv(palette::kBeaconRed);
+    glPushMatrix();
+    glTranslatef(0.0f, 13.72f, 0.0f);
+    glScalef(0.22f, 0.22f, 0.22f);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
+}
+
+void drawWaterTowerCompound(float cx, float cz) {
+    // 6.0 x 5.4 m security fenced perimeter with an open 1.5 m entrance gate facing the Rear Patrol Road (+z).
+    constexpr float kHalfW = 3.00f;
+    constexpr float kHalfD = 2.70f;
+    constexpr float kGateHalf = 0.75f;
+    const float x0 = cx - kHalfW, x1 = cx + kHalfW;
+    const float z0 = cz - kHalfD, z1 = cz + kHalfD;
+
+    // Back, West, East, and split Front fence runs (leaving gate opening [cx - 0.75, cx + 0.75] open!).
+    drawYardFenceRun(x0, z0, x1, z0, 2.50f);
+    drawYardFenceRun(x0, z0, x0, z1, 2.50f);
+    drawYardFenceRun(x1, z0, x1, z1, 2.50f);
+    drawYardFenceRun(x0, z1, cx - kGateHalf, z1, 2.20f);
+    drawYardFenceRun(cx + kGateHalf, z1, x1, z1, 2.20f);
+
+    // Concrete access walkway linking the Rear Patrol Road (z = -40.8) into the open fenced enclosure.
+    glColor3fv(palette::kWalkwayConcrete);
+    drawLineQuad(cx, 0.045f, cz + kHalfD + 0.35f, 1.70f, 2.40f);
+
+    // Swung-open iron service gate door (hinged at west jamb cx - 0.75, z1, swung +82 deg inward).
+    glPushMatrix();
+    glTranslatef(cx - kGateHalf, 0.0f, z1);
+    glRotatef(82.0f, 0.0f, 1.0f, 0.0f);
+    glColor3fv(palette::kSteelDark);
+    for (const float ry : {0.35f, 1.55f, 2.75f}) {
+        glPushMatrix();
+        glTranslatef(0.72f, ry, 0.0f);
+        glScalef(1.44f, 0.055f, 0.06f);
+        shapes::box(1.0f, 1.0f, 1.0f);
+        glPopMatrix();
+    }
+    glColor3fv(palette::kIronPicket);
+    glBegin(GL_QUADS);
+    for (int p = 0; p <= 4; ++p) {
+        emitTriBar(static_cast<float>(p) * 0.36f, 0.25f, 2.85f, 0.024f);
+    }
+    glEnd();
+    glPopMatrix();
+
+    // Realistic Steel-Truss Checkered Water Tower centered inside the fenced yard.
+    glPushMatrix();
+    glTranslatef(cx, 0.0f, cz);
+    drawWaterTower();
+    glPopMatrix();
+}
 
 void drawBasketballHoop() {
     glColor3fv(palette::kConcreteDark);
@@ -609,61 +1004,11 @@ void drawExerciseYard(float courtCenterX, float courtCenterZ) {
     }
 }
 
-void drawPrisonTree(float scale, int variant) {
+void drawPrisonTree(float scale) {
     glPushMatrix();
     glScalef(scale, scale, scale);
-
-    // Tapered wooden trunk + root flare.
-    glColor3fv(palette::kTreeTrunk);
-    shapes::cylinder(0.22f, 2.20f, 6, true);
-
-    if (variant == 0) {
-        // Broadleaf shade tree: two angled side limbs + 3 overlapping spherical foliage clusters.
-        for (const float side : {-1.0f, 1.0f}) {
-            glPushMatrix();
-            glTranslatef(0.0f, 1.65f, 0.0f);
-            glRotatef(side * 36.0f, 0.0f, 0.0f, 1.0f);
-            shapes::cylinder(0.09f, 1.10f, 6, true);
-            glPopMatrix();
-        }
-        glColor3fv(palette::kLeafDark);
-        glPushMatrix();
-        glTranslatef(-0.70f, 2.85f, 0.25f);
-        shapes::sphere(1.15f, 6, 4);
-        glPopMatrix();
-
-        glColor3fv(palette::kLeafMid);
-        glPushMatrix();
-        glTranslatef(0.75f, 2.95f, -0.25f);
-        shapes::sphere(1.05f, 6, 4);
-        glPopMatrix();
-
-        glColor3fv(palette::kLeafLight);
-        glPushMatrix();
-        glTranslatef(0.0f, 3.65f, 0.0f);
-        shapes::sphere(1.30f, 6, 4);
-        glPopMatrix();
-    } else {
-        // Tiered conifer / cypress tree: 3 stacked conical foliage tiers.
-        glColor3fv(palette::kLeafDark);
-        glPushMatrix();
-        glTranslatef(0.0f, 1.55f, 0.0f);
-        shapes::cone(1.55f, 2.10f, 6, true);
-        glPopMatrix();
-
-        glColor3fv(palette::kLeafMid);
-        glPushMatrix();
-        glTranslatef(0.0f, 2.75f, 0.0f);
-        shapes::cone(1.20f, 1.90f, 6, true);
-        glPopMatrix();
-
-        glColor3fv(palette::kLeafLight);
-        glPushMatrix();
-        glTranslatef(0.0f, 3.85f, 0.0f);
-        shapes::cone(0.80f, 1.55f, 6, true);
-        glPopMatrix();
-    }
-
+    // Recursive L-system fractal shade tree (depth 3, 40 branches, 27 leaf clusters).
+    drawRecursiveBranch(3, 1.65f, 0.24f, 0);
     glPopMatrix();
 }
 
@@ -717,12 +1062,23 @@ void drawCourtyardDetails(const PrisonLayout& layout) {
     // 2. Protected Prisoner Visitation Corridor linking Cellblock west door to Admin Building inmate room.
     drawPrisonerVisitationCorridor();
 
-    // 2. Varied custom trees placed asymmetrically across the non-prisoner lawn areas.
+    // 3. Symmetric twin fenced Water Tower Compounds in the rear service lawn (-22.5 and +22.5, z = -44.7).
+    drawWaterTowerCompound(-22.5f, -44.7f);
+    drawWaterTowerCompound(22.5f, -44.7f);
+
+    // 4. Cantilevered Sheared Security Waiting Shelter (glMultMatrixf custom shear matrix).
+    glPushMatrix();
+    glTranslatef(-12.6f, 0.0f, 24.0f);
+    glRotatef(90.0f, 0.0f, 1.0f, 0.0f);
+    drawShearedSecurityShelter();
+    glPopMatrix();
+
+    // 5. Recursive L-system fractal trees placed asymmetrically across the non-prisoner lawns.
     for (const TreeSpec& t : layout.trees) {
         glPushMatrix();
         glTranslatef(t.x, 0.0f, t.z);
         glRotatef(t.yawDeg, 0.0f, 1.0f, 0.0f);
-        drawPrisonTree(t.scale, t.variant);
+        drawPrisonTree(t.scale);
         glPopMatrix();
     }
 
