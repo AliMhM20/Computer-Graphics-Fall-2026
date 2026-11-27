@@ -1,0 +1,26 @@
+#pragma once
+
+#include "PrisonTypes.h"
+
+namespace team24 {
+
+// Draws the fenced prisoners' exercise yard: basketball court, bleachers, gym equipment,
+// perimeter yard fence, and the protected caged corridor from the Cellblock prisoner exit.
+void drawExerciseYard(float courtCenterX, float courtCenterZ);
+
+// Draws one custom basketball hoop assembly in local coordinates (base at y = 0, facing +z).
+void drawBasketballHoop();
+
+// Reusable geometry: 3-tier wooden bleacher seating bench around local (0, 0, 0), facing +z.
+void drawWoodenBleachers(float length);
+
+// Reusable geometry: custom modeled prison-grounds tree (variant 0 = broadleaf, 1 = conifer).
+void drawPrisonTree(float scale, int variant);
+
+// Reusable geometry: security compound floodlight pole around local (0, 0, 0), arm towards +z.
+void drawSecurityLampPost(float heightScale);
+
+// Draws the fenced exercise yard, compound security lamps, and varied lawn trees.
+void drawCourtyardDetails(const PrisonLayout& layout);
+
+}  // namespace team24
