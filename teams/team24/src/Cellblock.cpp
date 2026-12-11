@@ -3,6 +3,7 @@
 #include <citylab/CityLab.h>
 
 #include "BuildingShared.h"
+#include "Courtyard.h"
 #include "Signboard.h"
 
 namespace team24 {
@@ -22,7 +23,21 @@ constexpr float kCellWidth = 6.24f;
 constexpr float kBackCellX[6] = {-15.60f, -9.36f, -3.12f, 3.12f, 9.36f, 15.60f};
 constexpr float kFrontWinX[6] = {-15.0f, -9.0f, -5.2f, 5.2f, 9.0f, 15.0f};
 
-// Draws an open steel barred cell door swung inward into the cell.
+// Draws a slim 3-sided prism bar inside an open glBegin(GL_QUADS) block.
+void emitSlimRail(float x0, float y0, float z0, float x1, float y1, float z1) {
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    if ((x1 - x0) > (y1 - y0)) {
+        glVertex3f(x0, y1, z1); glVertex3f(x1, y1, z1); glVertex3f(x1, y1, z0); glVertex3f(x0, y1, z0);
+        glVertex3f(x0, y0, z1); glVertex3f(x1, y0, z1); glVertex3f(x1, y1, z1); glVertex3f(x0, y1, z1);
+        glVertex3f(x1, y0, z0); glVertex3f(x0, y0, z0); glVertex3f(x0, y1, z0); glVertex3f(x1, y1, z0);
+    } else {
+        glVertex3f(x0, y0, z1); glVertex3f(x1, y0, z1); glVertex3f(x1, y1, z1); glVertex3f(x0, y1, z1);
+        glVertex3f(x1, y0, z0); glVertex3f(x0, y0, z0); glVertex3f(x0, y1, z0); glVertex3f(x1, y1, z0);
+        glVertex3f(x1, y0, z1); glVertex3f(x1, y0, z0); glVertex3f(x1, y1, z0); glVertex3f(x1, y1, z1);
+    }
+}
+
+// Draws an open steel barred cell door swung inward into the cell (~102 verts vs 252).
 void drawOpenCellDoor(float openAngleDeg) {
     constexpr float kDoorW = 1.40f;
     constexpr float kDoorH = 2.25f;
@@ -34,29 +49,24 @@ void drawOpenCellDoor(float openAngleDeg) {
     glTranslatef(-px, 0.0f, 0.0f);                 // T(-p)
 
     glColor3fv(palette::kSteelDark);
-    for (const float sy : {0.06f, kDoorH - 0.06f}) {
-        glPushMatrix();
-        glTranslatef(0.0f, sy, 0.0f);
-        glScalef(kDoorW, 0.09f, 0.06f);
-        shapes::box(1.0f, 1.0f, 1.0f);
-        glPopMatrix();
-    }
-    for (const float sx : {-kDoorW * 0.5f + 0.04f, kDoorW * 0.5f - 0.04f}) {
-        glPushMatrix();
-        glTranslatef(sx, kDoorH * 0.5f, 0.0f);
-        glScalef(0.08f, kDoorH, 0.06f);
-        shapes::box(1.0f, 1.0f, 1.0f);
-        glPopMatrix();
-    }
+    glBegin(GL_QUADS);
+    emitSlimRail(-kDoorW * 0.5f, 0.01f, -0.025f, kDoorW * 0.5f, 0.10f, 0.025f);
+    emitSlimRail(-kDoorW * 0.5f, kDoorH - 0.10f, -0.025f, kDoorW * 0.5f, kDoorH, 0.025f);
+    emitSlimRail(-kDoorW * 0.5f, 0.10f, -0.025f, -kDoorW * 0.5f + 0.08f, kDoorH - 0.10f, 0.025f);
+    emitSlimRail(kDoorW * 0.5f - 0.08f, 0.10f, -0.025f, kDoorW * 0.5f, kDoorH - 0.10f, 0.025f);
+    glEnd();
 
     glColor3fv(palette::kIronPicket);
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 0.0f, 1.0f);
     for (int b = -1; b <= 1; ++b) {
-        glPushMatrix();
-        glTranslatef(static_cast<float>(b) * 0.34f, kDoorH * 0.5f, 0.0f);
-        glScalef(0.032f, kDoorH - 0.16f, 0.032f);
-        shapes::box(1.0f, 1.0f, 1.0f);
-        glPopMatrix();
+        const float bx = static_cast<float>(b) * 0.34f;
+        glVertex3f(bx - 0.016f, 0.10f, 0.0f);
+        glVertex3f(bx + 0.016f, 0.10f, 0.0f);
+        glVertex3f(bx + 0.016f, kDoorH - 0.10f, 0.0f);
+        glVertex3f(bx - 0.016f, kDoorH - 0.10f, 0.0f);
     }
+    glEnd();
 
     glPopMatrix();
 }
@@ -116,21 +126,128 @@ void drawCentralEntrancePortal(float halfDepth) {
     }
 }
 
-void drawCellblockRoof(const CellblockSpec& spec, float roofBaseY, unsigned int signTexture) {
-    const float hw = spec.width * 0.5f;
-    const float hd = spec.depth * 0.5f;
+void drawRadarLatticeBeam(const glm::vec3& p0, const glm::vec3& p1, float ht) {
+    const glm::vec3 d = p1 - p0;
+    const float len = glm::length(d);
+    if (len < 0.01f) return;
+    const glm::vec3 mid = 0.5f * (p0 + p1);
+    const float horiz = std::sqrt(d.x * d.x + d.z * d.z);
+    const float yawDeg = std::atan2(d.x, d.z) * (180.0f / kPi);
+    const float pitchDeg = std::atan2(horiz, d.y) * (180.0f / kPi);
+    const float hl = len * 0.5f;
 
-    // Overhanging roof cornice slab proudly outside corner buttresses (no z-fighting).
+    glPushMatrix();
+    glTranslatef(mid.x, mid.y, mid.z);
+    glRotatef(yawDeg, 0.0f, 1.0f, 0.0f);
+    glRotatef(pitchDeg, 1.0f, 0.0f, 0.0f);
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 0.0f, 1.0f);
+    glVertex3f(-ht, -hl, ht); glVertex3f(ht, -hl, ht); glVertex3f(ht, hl, ht); glVertex3f(-ht, hl, ht);
+    glVertex3f(ht, -hl, ht);  glVertex3f(0.0f, -hl, -ht); glVertex3f(0.0f, hl, -ht); glVertex3f(ht, hl, ht);
+    glVertex3f(0.0f, -hl, -ht); glVertex3f(-ht, -hl, ht); glVertex3f(-ht, hl, ht); glVertex3f(0.0f, hl, -ht);
+    glEnd();
+    glPopMatrix();
+}
+
+void drawRooftopCommsRadarTower(float baseY) {
+    // Tall 13.8 m prison communications & radar lattice tower rising from y = 18.0 m to y = 31.8 m (< 40 m).
+    constexpr float kTowerH = 10.6f;
+    constexpr float kBaseSpan = 1.25f;
+    constexpr float kTopSpan = 0.42f;
+    constexpr int kBays = 4;
+
+    auto legPos = [&](float t, float sx, float sz) {
+        const float sp = kBaseSpan * (1.0f - t) + kTopSpan * t;
+        return glm::vec3{sx * sp, baseY + t * kTowerH, sz * sp};
+    };
+
+    for (int b = 0; b < kBays; ++b) {
+        const float t0 = static_cast<float>(b) / static_cast<float>(kBays);
+        const float t1 = static_cast<float>(b + 1) / static_cast<float>(kBays);
+        const float sp0 = kBaseSpan * (1.0f - t0) + kTopSpan * t0;
+        const float sp1 = kBaseSpan * (1.0f - t1) + kTopSpan * t1;
+        const float y0 = baseY + t0 * kTowerH;
+        const float y1 = baseY + t1 * kTowerH;
+
+        glColor3fv((b % 2 == 0) ? palette::kSafetyRed : palette::kBarrierWhite);
+        for (const float sx : {-1.0f, 1.0f}) {
+            for (const float sz : {-1.0f, 1.0f}) {
+                drawRadarLatticeBeam(legPos(t0, sx, sz), legPos(t1, sx, sz), 0.085f);
+            }
+        }
+        glColor3fv(palette::kSteelDark);
+        for (int side = 0; side < 4; ++side) {
+            glPushMatrix();
+            glRotatef(static_cast<float>(side) * 90.0f, 0.0f, 1.0f, 0.0f);
+            drawRadarLatticeBeam({-sp1, y1, sp1}, {sp1, y1, sp1}, 0.04f);
+            drawRadarLatticeBeam({-sp0, y0, sp0}, {sp1, y1, sp1}, 0.025f);
+            glPopMatrix();
+        }
+    }
+
+    // Equipment crow's-nest platform + angled radar reflector dish + whip antenna & red aviation beacon (~32.0 m).
+    const float deckY = baseY + kTowerH;
     glColor3fv(palette::kConcreteDark);
     glPushMatrix();
-    glTranslatef(0.0f, roofBaseY + 0.16f, 0.0f);
-    glScalef(spec.width + 0.64f, 0.32f, spec.depth + 0.64f);
+    glTranslatef(0.0f, deckY + 0.12f, 0.0f);
+    glScalef(1.50f, 0.24f, 1.50f);
     shapes::box(1.0f, 1.0f, 1.0f);
     glPopMatrix();
 
-    // Rooftop perimeter parapet walls.
-    constexpr float kParapetH = 0.65f;
-    const float paraY = roofBaseY + 0.32f + kParapetH * 0.5f;
+    glColor3fv(palette::kSteelDark);
+    glPushMatrix();
+    glTranslatef(0.0f, deckY + 1.10f, 0.0f);
+    glScalef(0.18f, 1.75f, 0.18f);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
+
+    // Tilted radar scanner bar & upper dish dome.
+    glPushMatrix();
+    glTranslatef(0.0f, deckY + 1.55f, 0.0f);
+    glRotatef(26.0f, 1.0f, 0.0f, 0.0f);
+    glColor3fv(palette::kBarrierWhite);
+    glScalef(2.20f, 0.42f, 0.28f);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
+
+    glColor3fv(palette::kSteelDark);
+    glPushMatrix();
+    glTranslatef(0.0f, deckY + 2.75f, 0.0f);
+    glScalef(0.08f, 1.60f, 0.08f);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
+
+    glColor3fv(palette::kBeaconRed);
+    glPushMatrix();
+    glTranslatef(0.0f, deckY + 3.65f, 0.0f);
+    glScalef(0.24f, 0.24f, 0.24f);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
+}
+
+void drawCellblockRoof(const CellblockSpec& spec, float roofBaseY, unsigned int signTexture) {
+    const float hw = spec.width * 0.5f;
+    const float hd = spec.depth * 0.5f;
+    const float roofTopY = roofBaseY + 0.28f;
+
+    // 1. Cutout walkable concrete roof slab at y = 18.00 m leaving Flight 5 East stairwell open:
+    // Stair opening x in [12.50, 16.90], z in [3.75, 5.75].
+    glColor3fv(palette::kConcreteDark);
+    auto roofSlab = [&](float x0, float x1, float z0, float z1) {
+        glPushMatrix();
+        glTranslatef(0.5f * (x0 + x1), roofBaseY + 0.14f, 0.5f * (z0 + z1));
+        glScalef(x1 - x0, 0.28f, z1 - z0);
+        shapes::box(1.0f, 1.0f, 1.0f);
+        glPopMatrix();
+    };
+    roofSlab(-hw - 0.32f, 12.50f, -hd - 0.32f, hd + 0.32f);       // Main West/Center Helipad roof deck
+    roofSlab(16.90f, hw + 0.32f, -hd - 0.32f, hd + 0.32f);        // East strip
+    roofSlab(12.50f, 16.90f, -hd - 0.32f, 3.75f);                 // North strip beside stair well
+    roofSlab(12.50f, 16.90f, 5.75f, hd + 0.32f);                  // South parapet strip
+
+    // 2. Rooftop perimeter parapet walls (1.05 m high) keeping visitor safely inside roof deck.
+    constexpr float kParapetH = 1.05f;
+    const float paraY = roofTopY + kParapetH * 0.5f;
     glColor3fv(palette::kTowerCabinWall);
     for (const float sz : {-1.0f, 1.0f}) {
         glPushMatrix();
@@ -147,39 +264,89 @@ void drawCellblockRoof(const CellblockSpec& spec, float roofBaseY, unsigned int 
         glPopMatrix();
     }
 
-    // Central raised clerestory skylight monitor.
-    const float roofTopY = roofBaseY + 0.32f;
-    glColor3fv(palette::kSteelDark);
+    // 3. Enclosed Stairwell Penthouse Bulkhead over [12.50, 17.30] x [3.65, 5.95] with open West exit onto roof!
+    glColor3fv(palette::kTowerCabinWall);
     glPushMatrix();
-    glTranslatef(0.0f, roofTopY + 0.62f, 0.0f);
-    glScalef(22.0f, 1.24f, 4.20f);
+    glTranslatef(14.90f, roofTopY + 2.55f, 4.80f);
+    glScalef(5.00f, 0.24f, 2.50f);
     shapes::box(1.0f, 1.0f, 1.0f);
     glPopMatrix();
-
-    glColor3fv(palette::kTowerGlass);
     glPushMatrix();
-    glTranslatef(0.0f, roofTopY + 0.66f, 0.0f);
-    glScalef(21.4f, 0.72f, 4.30f);
+    glTranslatef(17.25f, roofTopY + 1.25f, 4.80f);
+    glScalef(0.24f, 2.50f, 2.30f);
     shapes::box(1.0f, 1.0f, 1.0f);
     glPopMatrix();
-
-    glColor3fv(palette::kTowerRoof);
-    glPushMatrix();
-    glTranslatef(0.0f, roofTopY + 1.36f, 0.0f);
-    glScalef(22.6f, 0.24f, 4.70f);
-    shapes::box(1.0f, 1.0f, 1.0f);
-    glPopMatrix();
-
-    glColor3fv(palette::kConcreteLight);
-    for (const float hx : {-14.5f, 14.5f}) {
+    for (const float bz : {3.68f, 5.92f}) {
         glPushMatrix();
-        glTranslatef(hx, roofTopY + 0.45f, 0.0f);
-        glScalef(2.60f, 0.90f, 2.20f);
+        glTranslatef(14.90f, roofTopY + 1.25f, bz);
+        glScalef(4.80f, 2.50f, 0.22f);
         shapes::box(1.0f, 1.0f, 1.0f);
         glPopMatrix();
     }
 
-    // Large rooftop CELLBLOCK signboard.
+    // 4. Rooftop Helicopter Landing Pad (x = +4.80, z = -0.60, clear of penthouse and radar spire).
+    constexpr float kHx = 4.80f;
+    constexpr float kHz = -0.60f;
+    glColor3fv(palette::kYardAsphalt);
+    glPushMatrix();
+    glTranslatef(kHx, roofTopY + 0.04f, kHz);
+    glScalef(9.20f, 0.08f, 8.60f);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
+
+    // Bright yellow H marking + 12-segment octagon landing circle + 4 corner strobes.
+    const float hTopY = roofTopY + 0.09f;
+    glColor3fv(palette::kHeliYellow);
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    // H vertical & horizontal bars
+    for (const float bx : {-1.10f, 1.10f}) {
+        glVertex3f(kHx + bx - 0.24f, hTopY, kHz + 1.65f);
+        glVertex3f(kHx + bx + 0.24f, hTopY, kHz + 1.65f);
+        glVertex3f(kHx + bx + 0.24f, hTopY, kHz - 1.65f);
+        glVertex3f(kHx + bx - 0.24f, hTopY, kHz - 1.65f);
+    }
+    glVertex3f(kHx - 0.86f, hTopY, kHz + 0.24f);
+    glVertex3f(kHx + 0.86f, hTopY, kHz + 0.24f);
+    glVertex3f(kHx + 0.86f, hTopY, kHz - 0.24f);
+    glVertex3f(kHx - 0.86f, hTopY, kHz - 0.24f);
+
+    // 12-segment yellow landing ring
+    constexpr int kRing = 12;
+    for (int i = 0; i < kRing; ++i) {
+        const float a0 = 2.0f * kPi * static_cast<float>(i) / static_cast<float>(kRing);
+        const float a1 = 2.0f * kPi * static_cast<float>(i + 1) / static_cast<float>(kRing);
+        glVertex3f(kHx + 3.25f * std::cos(a0), hTopY, kHz - 3.25f * std::sin(a0));
+        glVertex3f(kHx + 3.60f * std::cos(a0), hTopY, kHz - 3.60f * std::sin(a0));
+        glVertex3f(kHx + 3.60f * std::cos(a1), hTopY, kHz - 3.60f * std::sin(a1));
+        glVertex3f(kHx + 3.25f * std::cos(a1), hTopY, kHz - 3.25f * std::sin(a1));
+    }
+    glEnd();
+
+    glColor3fv(palette::kBeaconRed);
+    for (const float cx : {kHx - 4.2f, kHx + 4.2f}) {
+        for (const float cz : {kHz - 3.9f, kHz + 3.9f}) {
+            glPushMatrix();
+            glTranslatef(cx, roofTopY + 0.14f, cz);
+            glScalef(0.24f, 0.14f, 0.24f);
+            shapes::box(1.0f, 1.0f, 1.0f);
+            glPopMatrix();
+        }
+    }
+
+    // 5. Tall Communications & Radar Lattice Tower + Elevated Water Tower #1 on West Roof Wing (< 32 m total).
+    glPushMatrix();
+    glTranslatef(-10.50f, 0.0f, -0.80f);
+    drawRooftopCommsRadarTower(roofTopY);
+    glPopMatrix();
+
+    glPushMatrix();
+    glTranslatef(-15.50f, roofTopY, -0.80f);
+    glScalef(0.85f, 0.85f, 0.85f);
+    drawWaterTower();
+    glPopMatrix();
+
+    // 6. Prominent rooftop CELLBLOCK signboard facing the Central Plaza (+z).
     glPushMatrix();
     glTranslatef(0.0f, roofTopY + kParapetH, hd - 0.14f);
     drawRooftopSign(signTexture, 11.50f, 2.10f, 0.55f);
@@ -244,13 +411,36 @@ void drawExteriorWallCutouts(const CellblockSpec& spec, int floorIndex, float wa
 void drawFloorCellsAndBalcony(const CellblockSpec& spec, int floorIndex, float wallH) {
     const float hd = spec.depth * 0.5f;
 
-    // 1. Floor / Balcony Structural Slab with completely unobstructed staircase bays!
+    // 1. Floor / Balcony Structural Slab with cutout openings for both the basement stairs and upper scissor flights.
     if (floorIndex == 0) {
+        // Split plinth top floor around Underground Solitary Confinement Basement stairwell [7.20, 9.20] x [1.55, 4.85].
         glColor3fv(palette::kInteriorFloor);
-        glPushMatrix();
-        glTranslatef(0.0f, 0.01f, 0.0f);
-        shapes::plane(spec.width - 0.56f, spec.depth - 0.56f);
-        glPopMatrix();
+        auto floorStrip = [&](float x0, float x1, float z0, float z1) {
+            glPushMatrix();
+            glTranslatef(0.5f * (x0 + x1), 0.01f, 0.5f * (z0 + z1));
+            shapes::plane(x1 - x0, z1 - z0);
+            glPopMatrix();
+        };
+        const float fxMin = -(spec.width * 0.5f - 0.28f);
+        const float fxMax = (spec.width * 0.5f - 0.28f);
+        const float fzMin = -(hd - 0.28f);
+        const float fzMax = (hd - 0.28f);
+        floorStrip(fxMin, 7.20f, fzMin, fzMax);
+        floorStrip(9.20f, fxMax, fzMin, fzMax);
+        floorStrip(7.20f, 9.20f, fzMin, 1.55f);
+        floorStrip(7.20f, 9.20f, 4.85f, fzMax);
+
+        // Safety railing framing the basement downward staircase on ground floor (south z = 4.85 open to walk down!).
+        glColor3fv(palette::kSteelDark);
+        glBegin(GL_QUADS);
+        emitSlimRail(7.16f, 0.90f, 1.52f, 7.22f, 0.96f, 4.85f);
+        emitSlimRail(9.18f, 0.90f, 1.52f, 9.24f, 0.96f, 4.85f);
+        emitSlimRail(7.16f, 0.90f, 1.50f, 9.24f, 0.96f, 1.56f);
+        for (const float rx : {7.19f, 9.21f}) {
+            emitSlimRail(rx - 0.03f, 0.0f, 1.52f, rx + 0.03f, 0.96f, 1.58f);
+            emitSlimRail(rx - 0.03f, 0.0f, 4.78f, rx + 0.03f, 0.96f, 4.84f);
+        }
+        glEnd();
     } else {
         // Upper floor slab under cells (z in [-hd, kCellBackZ]) + catwalk balcony (z in [kCellBackZ, kBalconyFrontZ]).
         glColor3fv(palette::kConcreteDark);
@@ -260,90 +450,66 @@ void drawFloorCellsAndBalcony(const CellblockSpec& spec, int floorIndex, float w
         shapes::box(1.0f, 1.0f, 1.0f);
         glPopMatrix();
 
-        if (floorIndex == 1) {
-            // Small Floor 1 landing pad at x in [+10.8, +12.5], z in [+1.75, +3.75] leading onto Flight 2.
+        // Compact scissor staircase landings at the East stairwell:
+        // Floor 1 only needs departure pad [10.8, 12.5] x [1.75, 3.75] into Flight 2 (no south stair arrival).
+        // Floor 3 needs [10.8, 12.5] x [1.75, 5.75] (Flight 3 arrival at z=4.80 + Flight 4 departure at z=2.75).
+        // Even floors (2, 4): U-turn landing [16.9, 18.7] x [1.75, 5.75] connecting +x flight into -x flight!
+        const bool isOddFloor = (floorIndex % 2) == 1;
+        if (isOddFloor) {
+            const float landZ1 = (floorIndex == 1) ? 3.75f : 5.75f;
+            const float landDepth = landZ1 - 1.75f;
             glPushMatrix();
-            glTranslatef(11.65f, -kSlabH * 0.5f, 2.75f);
-            glScalef(1.70f, kSlabH, 2.00f);
+            glTranslatef(11.65f, -kSlabH * 0.5f, 1.75f + landDepth * 0.5f);
+            glScalef(1.70f, kSlabH, landDepth);
             shapes::box(1.0f, 1.0f, 1.0f);
             glPopMatrix();
 
-            // Safety guardrails around Floor 1 departure landing (west edge x = 10.8 & south edge z = 3.75).
             glColor3fv(palette::kSteelDark);
-            for (const float ry : {0.50f, 1.00f}) {
-                glPushMatrix();
-                glTranslatef(10.82f, ry, 2.75f);
-                glScalef(0.05f, 0.05f, 2.00f);
-                shapes::box(1.0f, 1.0f, 1.0f);
-                glPopMatrix();
-
-                glPushMatrix();
-                glTranslatef(11.65f, ry, 3.72f);
-                glScalef(1.70f, 0.05f, 0.05f);
-                shapes::box(1.0f, 1.0f, 1.0f);
-                glPopMatrix();
-            }
-            for (const float px : {10.82f, 12.48f}) {
-                glPushMatrix();
-                glTranslatef(px, 0.50f, 3.72f);
-                glScalef(0.06f, 1.00f, 0.06f);
-                shapes::box(1.0f, 1.0f, 1.0f);
-                glPopMatrix();
-            }
+            glBegin(GL_QUADS);
+            emitSlimRail(10.80f, 0.92f, 1.75f, 10.86f, 0.98f, landZ1);
+            emitSlimRail(10.80f, 0.46f, 1.75f, 10.86f, 0.52f, landZ1);
+            emitSlimRail(10.80f, 0.92f, landZ1 - 0.05f, 12.52f, 0.98f, landZ1 + 0.01f);
+            emitSlimRail(10.80f, 0.46f, landZ1 - 0.05f, 12.52f, 0.52f, landZ1 + 0.01f);
+            emitSlimRail(10.80f, 0.0f, landZ1 - 0.05f, 10.86f, 0.98f, landZ1 + 0.01f);
+            emitSlimRail(12.46f, 0.0f, landZ1 - 0.05f, 12.52f, 0.98f, landZ1 + 0.01f);
+            glEnd();
         } else {
-            // Floor 2 East landing pad at x in [+16.9, +18.7], z in [+1.75, +3.75] receiving Flight 2.
             glPushMatrix();
-            glTranslatef(17.80f, -kSlabH * 0.5f, 2.75f);
-            glScalef(1.80f, kSlabH, 2.00f);
+            glTranslatef(17.80f, -kSlabH * 0.5f, 3.75f);
+            glScalef(1.80f, kSlabH, 4.00f);
             shapes::box(1.0f, 1.0f, 1.0f);
             glPopMatrix();
 
-            // Safety guardrail along south open edge of Floor 2 landing (z = 3.75).
             glColor3fv(palette::kSteelDark);
-            for (const float ry : {0.50f, 1.00f}) {
-                glPushMatrix();
-                glTranslatef(17.80f, ry, 3.72f);
-                glScalef(1.80f, 0.05f, 0.05f);
-                shapes::box(1.0f, 1.0f, 1.0f);
-                glPopMatrix();
-            }
-            for (const float px : {16.92f, 18.65f}) {
-                glPushMatrix();
-                glTranslatef(px, 0.50f, 3.72f);
-                glScalef(0.06f, 1.00f, 0.06f);
-                shapes::box(1.0f, 1.0f, 1.0f);
-                glPopMatrix();
-            }
+            glBegin(GL_QUADS);
+            emitSlimRail(16.90f, 0.92f, 5.70f, 18.70f, 0.98f, 5.76f);
+            emitSlimRail(16.90f, 0.46f, 5.70f, 18.70f, 0.52f, 5.76f);
+            emitSlimRail(16.90f, 0.0f, 5.70f, 16.96f, 0.98f, 5.76f);
+            emitSlimRail(18.64f, 0.0f, 5.70f, 18.70f, 0.98f, 5.76f);
+            glEnd();
         }
 
-        // Catwalk safety guardrails along the open atrium edge (leaving stair entry gaps open!).
+        // Catwalk safety guardrails along the open atrium edge (optimized slim rails).
         glColor3fv(palette::kSteelDark);
         auto drawRailSpan = [&](float rx0, float rx1) {
-            const float len = rx1 - rx0;
-            if (len < 0.2f) return;
-            for (const float ry : {0.50f, 1.00f}) {
-                glPushMatrix();
-                glTranslatef(0.5f * (rx0 + rx1), ry, kBalconyFrontZ - 0.04f);
-                glScalef(len, 0.05f, 0.05f);
-                shapes::box(1.0f, 1.0f, 1.0f);
-                glPopMatrix();
+            if (rx1 - rx0 < 0.2f) return;
+            glBegin(GL_QUADS);
+            emitSlimRail(rx0, 0.92f, kBalconyFrontZ - 0.07f, rx1, 0.98f, kBalconyFrontZ - 0.01f);
+            emitSlimRail(rx0, 0.46f, kBalconyFrontZ - 0.07f, rx1, 0.52f, kBalconyFrontZ - 0.01f);
+            for (float px = rx0; px <= rx1 + 0.01f; px += 4.20f) {
+                emitSlimRail(px - 0.025f, 0.0f, kBalconyFrontZ - 0.07f, px + 0.025f, 0.98f, kBalconyFrontZ - 0.01f);
             }
-            for (float px = rx0; px <= rx1 + 0.01f; px += 3.25f) {
-                glPushMatrix();
-                glTranslatef(px, 0.50f, kBalconyFrontZ - 0.04f);
-                glScalef(0.06f, 1.00f, 0.06f);
-                shapes::box(1.0f, 1.0f, 1.0f);
-                glPopMatrix();
-            }
+            glEnd();
         };
 
         if (floorIndex == 1) {
-            // Open stair arrival at [-16.6, -14.6] & departure at [+10.8, +12.5].
             drawRailSpan(-18.6f, -16.6f);
             drawRailSpan(-14.6f, 10.8f);
             drawRailSpan(12.5f, 18.6f);
+        } else if (isOddFloor) {
+            drawRailSpan(-18.6f, 10.8f);
+            drawRailSpan(12.5f, 18.6f);
         } else {
-            // Open arrival at right [+16.9, +18.7].
             drawRailSpan(-18.6f, 16.9f);
         }
     }
@@ -380,25 +546,120 @@ void drawFloorCellsAndBalcony(const CellblockSpec& spec, int floorIndex, float w
         glPopMatrix();
     }
 
-    // 4. Ground floor dayroom tables in front atrium hall (clear of stairs and prisoner yard exit).
+    // 4. Ground floor dayroom table in center atrium (clear of stairs & basement stairwell [7.2..9.2]).
     if (floorIndex == 0) {
-        for (const float tx : {-7.5f, 5.5f}) {
-            glColor3fv(palette::kConcreteLight);
+        glColor3fv(palette::kConcreteLight);
+        glPushMatrix();
+        glTranslatef(-6.5f, 0.74f, 3.60f);
+        glScalef(2.40f, 0.10f, 1.00f);
+        shapes::box(1.0f, 1.0f, 1.0f);
+        glPopMatrix();
+        glColor3fv(palette::kSteelDark);
+        for (const float lx : {-0.85f, 0.85f}) {
             glPushMatrix();
-            glTranslatef(tx, 0.74f, 3.60f);
-            glScalef(2.40f, 0.10f, 1.00f);
+            glTranslatef(-6.5f + lx, 0.36f, 3.60f);
+            glScalef(0.14f, 0.72f, 0.70f);
             shapes::box(1.0f, 1.0f, 1.0f);
             glPopMatrix();
-            glColor3fv(palette::kSteelDark);
-            for (const float lx : {-0.85f, 0.85f}) {
-                glPushMatrix();
-                glTranslatef(tx + lx, 0.36f, 3.60f);
-                glScalef(0.14f, 0.72f, 0.70f);
-                shapes::box(1.0f, 1.0f, 1.0f);
-                glPopMatrix();
-            }
         }
     }
+}
+
+void drawUndergroundSolitaryBasement() {
+    // Maximum-Security Solitary Confinement Basement spanning y in [-3.60, +0.00], x in [-11.5, +10.2].
+    constexpr float kBaseY = -3.60f;
+    constexpr float kWallH = 3.58f;
+    constexpr float kX0 = -11.50f;
+    constexpr float kX1 = 10.20f;
+    constexpr float kZ0 = -6.10f;
+    constexpr float kZ1 = 5.60f;
+
+    // 1. Solid basement floor slab + surrounding concrete perimeter shell.
+    glColor3fv(palette::kConcreteDark);
+    glPushMatrix();
+    glTranslatef(0.5f * (kX0 + kX1), kBaseY - 0.12f, 0.5f * (kZ0 + kZ1));
+    glScalef(kX1 - kX0, 0.24f, kZ1 - kZ0);
+    shapes::box(1.0f, 1.0f, 1.0f);
+    glPopMatrix();
+
+    // Concrete perimeter basement walls (north, south, west, east).
+    glColor3fv(palette::kConcrete);
+    for (const float wz : {kZ0, kZ1}) {
+        glPushMatrix();
+        glTranslatef(0.5f * (kX0 + kX1), kBaseY + kWallH * 0.5f, wz);
+        glScalef(kX1 - kX0, kWallH, 0.28f);
+        shapes::box(1.0f, 1.0f, 1.0f);
+        glPopMatrix();
+    }
+    for (const float wx : {kX0, kX1}) {
+        glPushMatrix();
+        glTranslatef(wx, kBaseY + kWallH * 0.5f, 0.5f * (kZ0 + kZ1));
+        glScalef(0.28f, kWallH, kZ1 - kZ0);
+        shapes::box(1.0f, 1.0f, 1.0f);
+        glPopMatrix();
+    }
+
+    // 2. Ceiling cap at y = -0.02 sealing underground wing (leaving stairwell opening [7.20..9.20] x [1.55..4.85]).
+    auto ceilingSlab = [&](float x0, float x1, float z0, float z1) {
+        glPushMatrix();
+        glTranslatef(0.5f * (x0 + x1), -0.01f, 0.5f * (z0 + z1));
+        glScalef(x1 - x0, 0.24f, z1 - z0);
+        shapes::box(1.0f, 1.0f, 1.0f);
+        glPopMatrix();
+    };
+    glColor3fv(palette::kConcreteDark);
+    ceilingSlab(kX0, 7.20f, kZ0, kZ1);
+    ceilingSlab(9.20f, kX1, kZ0, kZ1);
+    ceilingSlab(7.20f, 9.20f, kZ0, 1.55f);
+    ceilingSlab(7.20f, 9.20f, 4.85f, kZ1);
+
+    // 3. 4 Maximum-Security Solitary Confinement Cells along back wing (x in [-11.3, +4.7], 4.0 m wide each).
+    for (int i = 0; i < 4; ++i) {
+        const float cx = -9.30f + static_cast<float>(i) * 4.00f;
+        if (i < 4) {
+            glColor3fv(palette::kInteriorWall);
+            glPushMatrix();
+            glTranslatef(cx + 2.00f, kBaseY + kWallH * 0.5f, -3.20f);
+            glScalef(0.20f, kWallH, 5.50f);
+            shapes::box(1.0f, 1.0f, 1.0f);
+            glPopMatrix();
+        }
+        // Thick solitary front wall with centered doorway opening [-0.55, +0.55] & swung steel blast door.
+        glPushMatrix();
+        glTranslatef(cx, kBaseY, -0.50f);
+        drawWallWithOpenings(4.00f, 0.0f, kWallH, 0.24f, {{-0.55f, 0.55f, 0.0f, 2.22f}}, palette::kInteriorWall);
+        glPopMatrix();
+
+        glPushMatrix();
+        glTranslatef(cx - 0.55f, kBaseY, -0.62f);
+        glRotatef(68.0f, 0.0f, 1.0f, 0.0f);
+        glColor3fv(palette::kSteelDark);
+        glPushMatrix();
+        glTranslatef(0.54f, 1.10f, 0.0f);
+        glScalef(1.08f, 2.20f, 0.08f);
+        shapes::box(1.0f, 1.0f, 1.0f);
+        glPopMatrix();
+        glPopMatrix();
+
+        // Solitary cell concrete sleeping slab.
+        glColor3fv(palette::kConcreteLight);
+        glPushMatrix();
+        glTranslatef(cx - 0.85f, kBaseY + 0.24f, -4.40f);
+        glScalef(1.85f, 0.48f, 0.90f);
+        shapes::box(1.0f, 1.0f, 1.0f);
+        glPopMatrix();
+    }
+
+    // 4. Basement guard control station & concrete stairs rising from y = -3.60 (z = 1.55) to Ground y = +0.50 (z = 4.85).
+    glPushMatrix();
+    glTranslatef(5.80f, kBaseY, 0.20f);
+    drawOfficeDeskSet(1.60f);
+    glPopMatrix();
+
+    glPushMatrix();
+    glTranslatef(8.20f, 0.0f, 0.0f);
+    drawInteriorStaircase(2.00f, kBaseY, 1.55f, kPlinthH, 4.85f, 12, true);
+    glPopMatrix();
 }
 
 }  // namespace
@@ -478,13 +739,21 @@ void drawCellblock(const CellblockSpec& spec, unsigned int signTexture) {
     const float hd = spec.depth * 0.5f;
     const float totalStoriesH = static_cast<float>(spec.floors) * spec.floorHeight;
 
-    // 1. Concrete foundation plinth.
+    // 1. Concrete foundation plinth split around the basement stairwell [7.20, 9.20] x [1.55, 4.85].
     glColor3fv(palette::kConcreteDark);
-    glPushMatrix();
-    glTranslatef(0.0f, kPlinthH * 0.5f, 0.0f);
-    glScalef(spec.width + 0.60f, kPlinthH, spec.depth + 0.60f);
-    shapes::box(1.0f, 1.0f, 1.0f);
-    glPopMatrix();
+    auto plinthSlab = [&](float x0, float x1, float z0, float z1) {
+        glPushMatrix();
+        glTranslatef(0.5f * (x0 + x1), kPlinthH * 0.5f, 0.5f * (z0 + z1));
+        glScalef(x1 - x0, kPlinthH, z1 - z0);
+        shapes::box(1.0f, 1.0f, 1.0f);
+        glPopMatrix();
+    };
+    const float px0 = -(hw + 0.30f), px1 = hw + 0.30f;
+    const float pz0 = -(hd + 0.30f), pz1 = hd + 0.30f;
+    plinthSlab(px0, 7.20f, pz0, pz1);
+    plinthSlab(9.20f, px1, pz0, pz1);
+    plinthSlab(7.20f, 9.20f, pz0, 1.55f);
+    plinthSlab(7.20f, 9.20f, 4.85f, pz1);
 
     // 2. Four full-height reinforced concrete corner buttresses.
     glColor3fv(palette::kConcrete);
@@ -498,7 +767,7 @@ void drawCellblock(const CellblockSpec& spec, unsigned int signTexture) {
         }
     }
 
-    // 3. Level 2 (Child nodes): 3 stacked tiers positioned strictly relative to the Cellblock frame.
+    // 3. Level 2 (Child nodes): 5 stacked tiers positioned strictly relative to the Cellblock frame.
     for (int f = 0; f < spec.floors; ++f) {
         glPushMatrix();
         glTranslatef(0.0f, kPlinthH + static_cast<float>(f) * spec.floorHeight, 0.0f);
@@ -506,22 +775,36 @@ void drawCellblock(const CellblockSpec& spec, unsigned int signTexture) {
         glPopMatrix();
     }
 
-    // 4. Walkable interior staircases with both-side handrails and roomy wall clearance:
-    // Flight 1 (Floor 0->1): Centered at x = -15.60 (well away from west wall), z = +4.85 to +1.75.
+    // 4. Walkable 5-story staircase system (West base stair 0->1 + East Scissor Staircase 1->2->3->4->Roof):
+    // Flight 1 (Floor 0->1): Centered at x = -15.60, z = +4.85 to +1.75.
     glPushMatrix();
     glTranslatef(-15.60f, 0.0f, 0.0f);
-    drawInteriorStaircase(2.00f, kPlinthH, 4.85f, kPlinthH + spec.floorHeight, 1.75f, 12, true);
+    drawInteriorStaircase(2.00f, kPlinthH, 4.85f, kPlinthH + spec.floorHeight, 1.75f, 11, true);
     glPopMatrix();
 
-    // Flight 2 (Floor 1->2): Right end z = +2.75, climbs along +x from x = +12.50 to Floor 2 landing x = +16.90.
-    glPushMatrix();
-    glTranslatef(12.50f, 0.0f, 2.75f);
-    glRotatef(90.0f, 0.0f, 1.0f, 0.0f);
-    drawInteriorStaircase(1.90f, kPlinthH + spec.floorHeight, 0.0f, kPlinthH + 2.0f * spec.floorHeight, 4.40f, 12,
-                          true);
-    glPopMatrix();
+    // East Scissor Switchback Flights:
+    // Flights 2 (1->2) & 4 (3->4): climb +x at z = 2.75 from x = +12.50 to +16.90.
+    // Flights 3 (2->3) & 5 (4->Roof): climb -x at z = 4.80 from x = +16.90 to +12.50.
+    for (int f = 1; f < spec.floors; ++f) {
+        const float yLo = kPlinthH + static_cast<float>(f) * spec.floorHeight;
+        const float yHi = kPlinthH + static_cast<float>(f + 1) * spec.floorHeight;
+        const bool forwardEast = (f % 2) == 1;
+        glPushMatrix();
+        if (forwardEast) {
+            glTranslatef(12.50f, 0.0f, 2.75f);
+            glRotatef(90.0f, 0.0f, 1.0f, 0.0f);
+        } else {
+            glTranslatef(16.90f, 0.0f, 4.80f);
+            glRotatef(-90.0f, 0.0f, 1.0f, 0.0f);
+        }
+        drawInteriorStaircase(1.90f, yLo, 0.0f, yHi, 4.40f, 11, true);
+        glPopMatrix();
+    }
 
-    // 5. Open sally-port security entrance vestibule and rooftop structure with CELLBLOCK sign.
+    // 5. Underground Solitary Confinement Basement (-3.60 m to 0.50 m).
+    drawUndergroundSolitaryBasement();
+
+    // 6. Open sally-port security entrance vestibule and walkable rooftop helipad + 32 m radar spire.
     drawCentralEntrancePortal(hd);
     drawCellblockRoof(spec, kPlinthH + totalStoriesH, signTexture);
 

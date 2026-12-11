@@ -145,14 +145,13 @@ void drawObservationDeckAndCabin() {
     shapes::box(1.0f, 1.0f, 1.0f);
     glPopMatrix();
 
-    // Catwalk perimeter safety railing (posts + mid & top horizontal rails).
+    // Catwalk perimeter safety railing (corner posts + mid & top horizontal rails).
     glColor3fv(palette::kSteelDark);
     constexpr float kRailSpan = 2.08f;
     constexpr float kRailH = 1.10f;
-    const float postCoords[8][2] = {
-        {-kRailSpan, -kRailSpan}, {0.0f, -kRailSpan}, {kRailSpan, -kRailSpan},
-        {kRailSpan, 0.0f},        {kRailSpan, kRailSpan}, {0.0f, kRailSpan},
-        {-kRailSpan, kRailSpan},  {-kRailSpan, 0.0f},
+    const float postCoords[4][2] = {
+        {-kRailSpan, -kRailSpan}, {kRailSpan, -kRailSpan},
+        {kRailSpan, kRailSpan},   {-kRailSpan, kRailSpan},
     };
     for (const auto& p : postCoords) {
         drawStrutBetween({p[0], kFloorTop, p[1]}, {p[0], kFloorTop + kRailH, p[1]}, 0.06f);
@@ -364,7 +363,7 @@ void drawWatchtower(const WatchtowerSpec& spec) {
     glColor3fv(palette::kBeaconRed);
     glPushMatrix();
     glTranslatef(0.0f, 14.38f, 0.0f);
-    shapes::sphere(0.11f, 6, 4);
+    shapes::box(0.20f, 0.20f, 0.20f);
     glPopMatrix();
 
     // Two swiveled searchlights mounted on the inward (+z) catwalk corners.

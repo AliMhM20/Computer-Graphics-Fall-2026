@@ -6,7 +6,7 @@ namespace team24 {
 
 // Draws the fenced prisoners' exercise yard: basketball court, bleachers, gym equipment,
 // perimeter yard fence, and the protected caged corridor from the Cellblock prisoner exit.
-void drawExerciseYard(float courtCenterX, float courtCenterZ);
+void drawExerciseYard(const PrisonLayout& layout);
 
 // Draws one custom basketball hoop assembly in local coordinates (base at y = 0, facing +z).
 void drawBasketballHoop();
@@ -31,5 +31,8 @@ void drawSecurityLampPost(float heightScale);
 
 // Draws the fenced exercise yard, compound security lamps, and varied lawn trees.
 void drawCourtyardDetails(const PrisonLayout& layout);
+
+// Draws translucent tempered security glass panels between all exercise yard & corridor fence posts.
+void drawCourtyardGlass(const PrisonLayout& layout);
 
 }  // namespace team24

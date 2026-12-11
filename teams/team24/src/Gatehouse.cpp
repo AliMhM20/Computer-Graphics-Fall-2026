@@ -198,7 +198,7 @@ void drawCheckpointBooth(unsigned int signTexture, bool signOnFrontEdge) {
     glColor3fv(palette::kBeaconRed);
     glPushMatrix();
     glTranslatef(1.50f, roofTopY + 1.48f, -1.30f);
-    shapes::sphere(0.10f, 6, 4);
+    shapes::box(0.18f, 0.18f, 0.18f);
     glPopMatrix();
 
     // Rooftop signboard placed on the street-facing edge of the canopy.

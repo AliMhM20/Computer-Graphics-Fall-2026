@@ -3,6 +3,7 @@
 #include <citylab/CityLab.h>
 
 #include "BuildingShared.h"
+#include "Courtyard.h"
 #include "Signboard.h"
 
 namespace team24 {
@@ -582,6 +583,13 @@ void drawAdminBuilding(const AdminBuildingSpec& spec, unsigned int signTexture) 
     glPushMatrix();
     glTranslatef(0.0f, roofY + 0.20f + kParapetH, kAdminD * 0.5f - 0.15f);
     drawRooftopSign(signTexture, 8.60f, 1.55f, 0.45f);
+    glPopMatrix();
+
+    // Elevated Checkered Water Tower #2 mounted cleanly on the Admin Building roof deck.
+    glPushMatrix();
+    glTranslatef(4.10f, roofY + 0.20f, 1.85f);
+    glScalef(0.72f, 0.72f, 0.72f);
+    drawWaterTower();
     glPopMatrix();
 
     // 5. Opaque barred window frames, walkable interiors, and entrance portico.

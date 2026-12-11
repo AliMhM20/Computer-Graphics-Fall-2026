@@ -42,6 +42,8 @@ constexpr float kLeafDark[3] = {0.19f, 0.40f, 0.16f};
 constexpr float kLeafMid[3] = {0.25f, 0.49f, 0.20f};
 constexpr float kLeafLight[3] = {0.32f, 0.56f, 0.23f};
 constexpr float kTankBlue[3] = {0.14f, 0.56f, 0.84f};
+constexpr float kHeliYellow[3] = {0.94f, 0.76f, 0.14f};
+constexpr float kVanNavy[3] = {0.16f, 0.22f, 0.34f};
 }  // namespace palette
 
 // Dimensions in metres for the perimeter security wall and barbed wire assembly.
@@ -52,7 +54,7 @@ constexpr float kCurbHeight = 0.34f;
 constexpr float kCurbWidth = 0.46f;
 constexpr float kPostHeight = 3.80f;
 constexpr float kPostSize = 0.44f;
-constexpr float kPostBaySpacing = 12.50f;
+constexpr float kPostBaySpacing = 15.50f;
 constexpr float kOutriggerLength = 0.62f;
 constexpr float kOutriggerAngleDeg = 38.0f;
 constexpr float kCoilRadius = 0.22f;
@@ -96,10 +98,10 @@ struct CellblockSpec {
     float x = 0.0f;
     float z = -29.0f;
     float yawDeg = 0.0f;  // local +z faces the main street entrance
-    int floors = 3;
+    int floors = 5;
     float width = 38.0f;
     float depth = 13.0f;
-    float floorHeight = 3.60f;
+    float floorHeight = 3.50f;
 };
 
 struct LawnBedSpec {
@@ -135,6 +137,25 @@ struct PrisonLayout {
     float gateHalfClear = 5.4f;
     float fenceX = 38.95f;
     float fenceZ = 48.95f;
+
+    // Plot-adaptive derived anchors computed from halfW / halfD in init() so scaling to 80x200 works seamlessly.
+    float rearRoadZ = -38.8f;
+    float waterTowerZ = -44.7f;
+    float waterTowerHalfOffset = 22.5f;
+    float yardMinX = 10.5f;
+    float yardMaxX = 36.5f;
+    float yardMinZ = -20.5f;
+    float yardMaxZ = 24.5f;
+    float checkpointZ = 9.0f;
+    float shelterX = -12.6f;
+    float shelterZ = 24.0f;
+    float patrolBayX = 25.0f;
+    float patrolBayZ = 34.0f;
+    float basementCutMinX = 7.1f;
+    float basementCutMaxX = 9.3f;
+    float basementCutMinZ = -27.5f;
+    float basementCutMaxZ = -24.0f;
+
     unsigned int grassTexture = 0;
     unsigned int gatehouseSignTexture = 0;
     unsigned int adminSignTexture = 0;

@@ -167,9 +167,9 @@ void drawColumnPrism(float x, float y0, float y1, float halfX, float halfZ, bool
 // Draws a continuous 3D helical concertina wire coil along local x in [0, length].
 void drawConcertinaCoil(float length, float centerY, float radius, float pitch) {
     if (length <= 0.1f) return;
-    constexpr int kStepsPerTurn = 4;
+    constexpr int kStepsPerTurn = 3;
     constexpr float kRibbonHalf = 0.022f;
-    const float turns = length / pitch;
+    const float turns = length / (pitch * 1.35f);
     const int totalSteps = static_cast<int>(std::ceil(turns * static_cast<float>(kStepsPerTurn)));
     const float stepDx = length / static_cast<float>(totalSteps);
     const float dTheta = (2.0f * kPi) / static_cast<float>(kStepsPerTurn);
@@ -253,10 +253,17 @@ unsigned int createGrassTexture(Context& ctx) {
 }
 
 void drawGround(const PrisonLayout& layout) {
-    // 1. Base asphalt compound floor over the entire plot (y = 0.01 m).
-    drawPavedRect(0.0f, 0.01f, 0.0f, layout.plotWidth, layout.plotDepth, palette::kYardAsphalt);
+    // 1. Base asphalt compound floor with cutout opening for the Solitary Confinement Basement stairwell.
+    const float xMin = -layout.halfW, xMax = layout.halfW;
+    const float zMin = -layout.halfD, zMax = layout.halfD;
+    const float bx0 = layout.basementCutMinX, bx1 = layout.basementCutMaxX;
+    const float bz0 = layout.basementCutMinZ, bz1 = layout.basementCutMaxZ;
+    drawPavedRect(0.5f * (xMin + bx0), 0.01f, 0.0f, bx0 - xMin, layout.plotDepth, palette::kYardAsphalt);
+    drawPavedRect(0.5f * (bx1 + xMax), 0.01f, 0.0f, xMax - bx1, layout.plotDepth, palette::kYardAsphalt);
+    drawPavedRect(0.5f * (bx0 + bx1), 0.01f, 0.5f * (zMin + bz0), bx1 - bx0, bz0 - zMin, palette::kYardAsphalt);
+    drawPavedRect(0.5f * (bx0 + bx1), 0.01f, 0.5f * (bz1 + zMax), bx1 - bx0, zMax - bz1, palette::kYardAsphalt);
 
-    // 2. Outer perimeter textured grass margin outside the fence.
+    // 2. Outer perimeter textured grass margin outside the wall.
     const float borderStrip = fence_dim::kPlotInset;
     const float outerEdgeX = layout.halfW - borderStrip * 0.5f;
     const float outerEdgeZ = layout.halfD - borderStrip * 0.5f;
@@ -273,29 +280,39 @@ void drawGround(const PrisonLayout& layout) {
                             layout.grassTexture);
     }
 
-    // 3. Textured lawn beds inside the compound (front wings, west courtyard gardens, east & rear strips).
+    // 3. Textured lawn beds inside the compound (computed relative to halfW / halfD).
     for (const LawnBedSpec& bed : layout.lawnBeds) {
         drawTexturedLawnBed(bed, layout.grassTexture);
     }
 
-    // 4. Main entrance driveway from street gate (z = +halfD) to central courtyard (z = +20 m).
+    // 4. Main entrance driveway from street gate (z = +halfD) to central courtyard (plazaMaxZ).
+    const float plazaMinZ = layout.yardMinZ + 0.5f;
+    const float plazaMaxZ = layout.yardMaxZ - 3.5f;
     const float roadW = (layout.gateHalfClear - 0.28f) * 2.0f;
-    const float roadLen = layout.halfD - 20.0f;
-    drawPavedRect(0.0f, 0.024f, 20.0f + roadLen * 0.5f, roadW, roadLen, palette::kEntryRoad);
+    const float roadStartZ = plazaMaxZ - 1.0f;
+    const float roadLen = layout.halfD - roadStartZ;
+    drawPavedRect(0.0f, 0.024f, roadStartZ + roadLen * 0.5f, roadW, roadLen, palette::kEntryRoad);
 
     // Sidewalk aprons along both sides of the entrance driveway.
     for (const float side : {-1.0f, 1.0f}) {
-        drawPavedRect(side * (roadW * 0.5f + 0.75f), 0.036f, 20.0f + roadLen * 0.5f, 1.50f, roadLen - 0.4f,
+        drawPavedRect(side * (roadW * 0.5f + 0.75f), 0.036f, roadStartZ + roadLen * 0.5f, 1.50f, roadLen - 0.4f,
                       palette::kWalkwayConcrete);
     }
 
-    // 5. Central concrete assembly plaza strictly bounded within x in [-10, +10] (clear of Exercise Yard fence).
-    drawPavedRect(0.0f, 0.024f, -1.0f, 19.6f, 41.0f, palette::kPlazaPaver);
+    // 5. Central concrete assembly plaza scaled strictly inside yardMinX and plazaMinZ..plazaMaxZ.
+    const float plazaW = std::min(19.6f, 2.0f * (layout.yardMinX - 0.7f));
+    const float plazaD = plazaMaxZ - plazaMinZ;
+    const float plazaCz = 0.5f * (plazaMinZ + plazaMaxZ);
+    drawPavedRect(0.0f, 0.024f, plazaCz, plazaW, plazaD, palette::kPlazaPaver);
 
-    // Clean axial walkways: Gate -> Cellblock (x in [-2.2, +2.2]) and West branches to Admin & West Lawns.
-    drawPavedRect(0.0f, 0.042f, -1.0f, 4.4f, 42.0f, palette::kWalkwayConcrete);
-    drawPavedRect(-6.2f, 0.044f, 16.0f, 16.8f, 4.8f, palette::kWalkwayConcrete);  // [-14.6, +2.2] -> Admin apron
-    drawPavedRect(-6.4f, 0.044f, -5.5f, 17.2f, 3.2f, palette::kWalkwayConcrete);  // [-15.0, +2.2] -> West lawns
+    // Axial walkways: Gate -> Cellblock and West branches to Admin Building & West lawns.
+    drawPavedRect(0.0f, 0.042f, plazaCz - 0.5f, 4.4f, plazaD + 2.5f, palette::kWalkwayConcrete);
+    const float admBridgeX0 = layout.adminBuilding.x + 7.4f;
+    drawPavedRect(0.5f * (admBridgeX0 + 2.2f), 0.044f, layout.adminBuilding.z, 2.2f - admBridgeX0, 4.8f,
+                  palette::kWalkwayConcrete);
+    const float westWalkZ = layout.yardMinZ + 15.0f;
+    const float westWalkX0 = layout.adminBuilding.x + 7.0f;
+    drawPavedRect(0.5f * (westWalkX0 + 2.2f), 0.044f, westWalkZ, 2.2f - westWalkX0, 3.2f, palette::kWalkwayConcrete);
 
     // Gatehouse aprons on both sides of the entrance road.
     for (const GatehouseSpec& g : layout.gatehouses) {
@@ -303,10 +320,11 @@ void drawGround(const PrisonLayout& layout) {
     }
 
     // Admin building front walkway & patio apron on the west side.
-    drawPavedRect(-15.5f, 0.036f, layout.adminBuilding.z, 6.0f, 12.0f, palette::kWalkwayConcrete);
+    drawPavedRect(layout.adminBuilding.x + 6.5f, 0.036f, layout.adminBuilding.z, 6.0f, 12.0f,
+                  palette::kWalkwayConcrete);
 
     // Rear perimeter service patrol path behind the Cellblock.
-    drawPavedRect(0.0f, 0.026f, -38.8f, layout.plotWidth - 15.0f, 4.0f, palette::kEntryRoad);
+    drawPavedRect(0.0f, 0.026f, layout.rearRoadZ, layout.plotWidth - 15.0f, 4.0f, palette::kEntryRoad);
 }
 
 void drawFencePostAssembly() {

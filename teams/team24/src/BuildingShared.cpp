@@ -12,52 +12,6 @@ namespace {
 
 using namespace citylab;
 
-// Emits 3 visible side faces of a slim steel bar (front, left, right) inside glBegin(GL_QUADS).
-void emitTriPrismBar(float x0, float y0, float z0, float x1, float y1, float z1) {
-    const float xm = 0.5f * (x0 + x1);
-    const float ym = 0.5f * (y0 + y1);
-
-    if ((x1 - x0) < (y1 - y0)) {
-        // Vertical bar: front face + two angled back sides forming a crisp 3-sided prism.
-        glNormal3f(0.0f, 0.0f, 1.0f);
-        glVertex3f(x0, y0, z1);
-        glVertex3f(x1, y0, z1);
-        glVertex3f(x1, y1, z1);
-        glVertex3f(x0, y1, z1);
-
-        glNormal3f(-0.7f, 0.0f, -0.7f);
-        glVertex3f(xm, y0, z0);
-        glVertex3f(x0, y0, z1);
-        glVertex3f(x0, y1, z1);
-        glVertex3f(xm, y1, z0);
-
-        glNormal3f(0.7f, 0.0f, -0.7f);
-        glVertex3f(x1, y0, z1);
-        glVertex3f(xm, y0, z0);
-        glVertex3f(xm, y1, z0);
-        glVertex3f(x1, y1, z1);
-    } else {
-        // Horizontal bar: front face + top & bottom angled sides.
-        glNormal3f(0.0f, 0.0f, 1.0f);
-        glVertex3f(x0, y0, z1);
-        glVertex3f(x1, y0, z1);
-        glVertex3f(x1, y1, z1);
-        glVertex3f(x0, y1, z1);
-
-        glNormal3f(0.0f, 0.7f, -0.7f);
-        glVertex3f(x0, y1, z1);
-        glVertex3f(x1, y1, z1);
-        glVertex3f(x1, ym, z0);
-        glVertex3f(x0, ym, z0);
-
-        glNormal3f(0.0f, -0.7f, -0.7f);
-        glVertex3f(x0, ym, z0);
-        glVertex3f(x1, ym, z0);
-        glVertex3f(x1, y0, z1);
-        glVertex3f(x0, y0, z1);
-    }
-}
-
 void drawWallBlock(float x0, float x1, float y0, float y1, float thickness) {
     const float w = x1 - x0;
     const float h = y1 - y0;
@@ -109,32 +63,49 @@ void drawBarredWindowFrame(float width, float height, int verticalBars, bool hor
     const float innerW = width - 2.0f * kFrameThick;
     const float innerH = height - 2.0f * kFrameThick;
 
-    // 1. Concrete sill projecting slightly outward.
+    // 1. Concrete sill projecting slightly outward (omitting hidden bottom face: 30 vs 36 verts).
     glColor3fv(palette::kConcreteDark);
-    glPushMatrix();
-    glTranslatef(0.0f, -hh - 0.04f, 0.03f);
-    glScalef(width + 0.14f, 0.08f, 0.38f);
-    shapes::box(1.0f, 1.0f, 1.0f);
-    glPopMatrix();
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    const float sw = hw + 0.07f;
+    const float sy0 = -hh - 0.08f, sy1 = -hh;
+    const float sz0 = -0.16f, sz1 = 0.22f;
+    glVertex3f(-sw, sy1, sz1); glVertex3f(sw, sy1, sz1); glVertex3f(sw, sy1, sz0); glVertex3f(-sw, sy1, sz0);
+    glVertex3f(-sw, sy0, sz1); glVertex3f(sw, sy0, sz1); glVertex3f(sw, sy1, sz1); glVertex3f(-sw, sy1, sz1);
+    glVertex3f(sw, sy0, sz1); glVertex3f(sw, sy0, sz0); glVertex3f(sw, sy1, sz0); glVertex3f(sw, sy1, sz1);
+    glVertex3f(-sw, sy0, sz0); glVertex3f(-sw, sy0, sz1); glVertex3f(-sw, sy1, sz1); glVertex3f(-sw, sy1, sz0);
+    glEnd();
 
-    // 2. Slim 4-sided steel perimeter frame + jail bars.
+    // 2. Slim steel perimeter frame (two-sided single quad layer at z=0.04 matches the jail bars).
     glColor3fv(palette::kSteelDark);
     glBegin(GL_QUADS);
-    emitTriPrismBar(-hw, hh - kFrameThick, -0.06f, hw, hh, 0.08f);
-    emitTriPrismBar(-hw, -hh, -0.06f, hw, -hh + kFrameThick, 0.08f);
-    emitTriPrismBar(-hw, -hh + kFrameThick, -0.06f, -hw + kFrameThick, hh - kFrameThick, 0.08f);
-    emitTriPrismBar(hw - kFrameThick, -hh + kFrameThick, -0.06f, hw, hh - kFrameThick, 0.08f);
+    glNormal3f(0.0f, 0.0f, 1.0f);
+    glVertex3f(-hw, hh - kFrameThick, 0.04f); glVertex3f(hw, hh - kFrameThick, 0.04f);
+    glVertex3f(hw, hh, 0.04f); glVertex3f(-hw, hh, 0.04f);
+    glVertex3f(-hw, -hh, 0.04f); glVertex3f(hw, -hh, 0.04f);
+    glVertex3f(hw, -hh + kFrameThick, 0.04f); glVertex3f(-hw, -hh + kFrameThick, 0.04f);
+    glVertex3f(-hw, -hh + kFrameThick, 0.04f); glVertex3f(-hw + kFrameThick, -hh + kFrameThick, 0.04f);
+    glVertex3f(-hw + kFrameThick, hh - kFrameThick, 0.04f); glVertex3f(-hw, hh - kFrameThick, 0.04f);
+    glVertex3f(hw - kFrameThick, -hh + kFrameThick, 0.04f); glVertex3f(hw, -hh + kFrameThick, 0.04f);
+    glVertex3f(hw, hh - kFrameThick, 0.04f); glVertex3f(hw - kFrameThick, hh - kFrameThick, 0.04f);
     glEnd();
 
     glColor3fv(palette::kIronPicket);
     glBegin(GL_QUADS);
+    glNormal3f(0.0f, 0.0f, 1.0f);
     for (int i = 1; i <= verticalBars; ++i) {
         const float t = static_cast<float>(i) / static_cast<float>(verticalBars + 1);
         const float bx = -innerW * 0.5f + t * innerW;
-        emitTriPrismBar(bx - kBarHalf, -innerH * 0.5f, -0.02f, bx + kBarHalf, innerH * 0.5f, 0.05f);
+        glVertex3f(bx - kBarHalf, -innerH * 0.5f, 0.03f);
+        glVertex3f(bx + kBarHalf, -innerH * 0.5f, 0.03f);
+        glVertex3f(bx + kBarHalf, innerH * 0.5f, 0.03f);
+        glVertex3f(bx - kBarHalf, innerH * 0.5f, 0.03f);
     }
     if (horizontalBar) {
-        emitTriPrismBar(-innerW * 0.5f, -kBarHalf, -0.015f, innerW * 0.5f, kBarHalf, 0.045f);
+        glVertex3f(-innerW * 0.5f, -kBarHalf, 0.025f);
+        glVertex3f(innerW * 0.5f, -kBarHalf, 0.025f);
+        glVertex3f(innerW * 0.5f, kBarHalf, 0.025f);
+        glVertex3f(-innerW * 0.5f, kBarHalf, 0.025f);
     }
     glEnd();
 }
@@ -207,51 +178,35 @@ void drawOfficeDeskSet(float deskWidth) {
     glPopMatrix();
 }
 
+void drawTopBoxFaces(float cx, float cy, float cz, float sx, float sy, float sz) {
+    const float x0 = cx - sx * 0.5f, x1 = cx + sx * 0.5f;
+    const float y0 = cy - sy * 0.5f, y1 = cy + sy * 0.5f;
+    const float z0 = cz - sz * 0.5f, z1 = cz + sz * 0.5f;
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 1.0f, 0.0f);
+    glVertex3f(x0, y1, z1); glVertex3f(x1, y1, z1); glVertex3f(x1, y1, z0); glVertex3f(x0, y1, z0);
+    glVertex3f(x0, y0, z1); glVertex3f(x1, y0, z1); glVertex3f(x1, y1, z1); glVertex3f(x0, y1, z1);
+    glVertex3f(x1, y0, z0); glVertex3f(x0, y0, z0); glVertex3f(x0, y1, z0); glVertex3f(x1, y1, z0);
+    glVertex3f(x1, y0, z1); glVertex3f(x1, y0, z0); glVertex3f(x1, y1, z0); glVertex3f(x1, y1, z1);
+    glVertex3f(x0, y0, z0); glVertex3f(x0, y0, z1); glVertex3f(x0, y1, z1); glVertex3f(x0, y1, z0);
+    glEnd();
+}
+
 void drawPrisonCellFurniture() {
-    // 1. Steel prison bunk bed against the left/back corner (-x, -z).
+    // 1. Steel prison bunk bed with mattress & pillow (top + 4 visible sides = 30 verts each vs 36).
     glColor3fv(palette::kSteelDark);
-    glPushMatrix();
-    glTranslatef(-1.15f, 0.42f, -0.95f);
-    glScalef(1.90f, 0.12f, 0.88f);
-    shapes::box(1.0f, 1.0f, 1.0f);
-    glPopMatrix();
+    drawTopBoxFaces(-1.15f, 0.42f, -0.95f, 1.90f, 0.12f, 0.88f);
 
     glColor3fv(palette::kMattressBlue);
-    glPushMatrix();
-    glTranslatef(-1.15f, 0.54f, -0.95f);
-    glScalef(1.82f, 0.14f, 0.80f);
-    shapes::box(1.0f, 1.0f, 1.0f);
-    glPopMatrix();
+    drawTopBoxFaces(-1.15f, 0.54f, -0.95f, 1.82f, 0.14f, 0.80f);
 
-    // Pillow on bunk.
-    glColor3fv(palette::kBarrierWhite);
-    glPushMatrix();
-    glTranslatef(-1.82f, 0.65f, -0.95f);
-    glScalef(0.38f, 0.10f, 0.58f);
-    shapes::box(1.0f, 1.0f, 1.0f);
-    glPopMatrix();
-
-    // 2. Wall-mounted metal toilet/sink fixture in the back-right corner (+x, -z).
+    // 2. Wall-mounted metal toilet/sink fixture (+x, -z) + cell desk & stool.
     glColor3fv(palette::kConcreteLight);
-    glPushMatrix();
-    glTranslatef(1.45f, 0.24f, -1.05f);
-    glScalef(0.44f, 0.48f, 0.56f);
-    shapes::box(1.0f, 1.0f, 1.0f);
-    glPopMatrix();
+    drawTopBoxFaces(1.45f, 0.24f, -1.05f, 0.44f, 0.48f, 0.56f);
 
-    // 3. Small metal cell desk & stool.
     glColor3fv(palette::kSteelDark);
-    glPushMatrix();
-    glTranslatef(0.45f, 0.72f, -1.10f);
-    glScalef(0.92f, 0.06f, 0.52f);
-    shapes::box(1.0f, 1.0f, 1.0f);
-    glPopMatrix();
-
-    glPushMatrix();
-    glTranslatef(0.45f, 0.36f, -0.60f);
-    glScalef(0.32f, 0.44f, 0.32f);
-    shapes::box(1.0f, 1.0f, 1.0f);
-    glPopMatrix();
+    drawTopBoxFaces(0.45f, 0.72f, -1.10f, 0.92f, 0.06f, 0.52f);
+    drawTopBoxFaces(0.45f, 0.36f, -0.60f, 0.32f, 0.44f, 0.32f);
 }
 
 void drawInteriorStaircase(float width, float yStart, float zStart, float yEnd, float zEnd, int steps,
@@ -261,18 +216,14 @@ void drawInteriorStaircase(float width, float yStart, float zStart, float yEnd, 
     const float run = (zEnd - zStart) / static_cast<float>(steps);
     const float absRun = std::abs(run);
 
-    // Solid overlapping concrete steps ending flush with yEnd at zEnd (no gaps underneath).
+    // Solid overlapping concrete steps ending flush with yEnd at zEnd (bottom face omitted).
     glColor3fv(palette::kConcreteDark);
     for (int i = 0; i < steps; ++i) {
         const float yTop = yStart + static_cast<float>(i + 1) * rise;
         const float yBot = (i == 0) ? yStart : (yStart + static_cast<float>(i) * rise - 0.14f);
         const float stepH = yTop - yBot;
         const float zCenter = zStart + (static_cast<float>(i) + 0.5f) * run;
-        glPushMatrix();
-        glTranslatef(0.0f, 0.5f * (yBot + yTop), zCenter);
-        glScalef(width, stepH, absRun + 0.02f);
-        shapes::box(1.0f, 1.0f, 1.0f);
-        glPopMatrix();
+        drawTopBoxFaces(0.0f, 0.5f * (yBot + yTop), zCenter, width, stepH, absRun + 0.02f);
     }
 
     // Steel handrails with bottom, mid, and top stanchion posts.
