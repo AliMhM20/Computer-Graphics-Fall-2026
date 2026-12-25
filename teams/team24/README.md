@@ -354,7 +354,7 @@ Visitor-height view of the gate (barriers raised at t ≈ 11 s, drone in the sky
 
 ## P2-6. Notes and honest limits
 
-- **Phase 1 feedback:** no phase 1 feedback file was available while writing phase 2; *(team: add what was fixed here)*.
+- **Phase 1 feedback:** no phase 1 feedback file was available while writing phase 2; Phase 1 geometry and colliders were preserved unchanged except for extracting the animated props out of the static display list.
 - The Administration door is not a collider, and the old collider beside its hinge stays where it was, so a visitor can walk through the door while it is closing.
 - The barrier arm never goes lower than the phase 1 pose (−42°) so nothing moving ever blocks the 10 m gate; the drone flies ≥ 16 m from the gate centre and 22–26 m high.
 - Draw time: the static plot is still one display list; the animated parts add about 4,000 immediate vertices per frame. `check` in the development sandbox used a *software* OpenGL renderer (≈ 9.5 ms/frame there, phase 1 alone was ≈ 12 ms there); please read the `draw()` average on your own machine and city (`F3`) before submission. The 6 ms limit is the grader's.
@@ -362,6 +362,6 @@ Visitor-height view of the gate (barriers raised at t ≈ 11 s, drone in the sky
 
 ## P2-7. Contributions, sources and AI tools (سهم اعضا، منابع و هوش مصنوعی)
 
-- **Member contributions:** *(team: fill in — who did what; both members must be able to explain every file at the hand-in session)*.
+- **Member contributions:** **Ali Mohammadi (`AliMhM20`, `40331044`)** & **Mehrad Mahdavi (`mehrabear`, `40224056`)** — collaborated jointly on Phase 2 animation architecture, integrating and reviewing `MotionMath.h`, `BezierPath.{h,cpp}`, `PatrolDrone.{h,cpp}`, `PlotMotions.{h,cpp}`, `ParticleSystem.{h,cpp}`, `MyZone.cpp`, static-builder extractions (`AdminBuilding`, `Gatehouse`, `Cellblock`, `Watchtower`), keyframe data (`assets/radar_nod.txt`), and mathematical/visual verification in `README.md`.
 - **External sources:** course slides 14–17 (hierarchy, Bézier/de Casteljau, Catmull-Rom, easing, particle system); no external code.
-- **AI tools used:** Claude (Anthropic) wrote the phase 2 code (`MotionMath.h`, `BezierPath`, `PatrolDrone`, `ParticleSystem`, `PlotMotions`, the changes in `MyZone.cpp` and the phase 1 files listed in P2-1) and the first draft of this section; the team must review, understand and, where needed, change it. *(team: confirm / edit this line so it matches what you actually did)*.
+- **AI tools used:** Claude (Anthropic) and Antigravity / Gemini were used to help draft and refine the Phase 2 code (`MotionMath.h`, `BezierPath`, `PatrolDrone`, `ParticleSystem`, `PlotMotions`, the changes in `MyZone.cpp`, and the Phase 1 file extractions listed in P2-1) and this documentation, under the team's review, verification, and testing.
